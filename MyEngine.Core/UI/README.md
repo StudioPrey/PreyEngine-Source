@@ -6,8 +6,6 @@ RuntimeGame and EditorApp host the adapter and MonoGame solid-rectangle renderer
 creation, Inspector editing, picking, movement, resizing and undo/redo. Texture binding, text rendering,
 keyboard focus and advanced widgets are not implemented.
 
-The detailed Persian usage guide is `USER_GUIDE.fa.md` in this directory. It covers menus, every exposed
-field, anchor examples, input ownership, script lifecycle, persistence and troubleshooting.
 
 ## Ownership and ordering
 
