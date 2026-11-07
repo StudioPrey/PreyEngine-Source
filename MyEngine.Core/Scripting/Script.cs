@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using MyEngine.Core.ECS;
 using MyEngine.Core.Physics;
 
+
 namespace MyEngine.Core.Scripting;
 
 /// <summary>
@@ -120,6 +121,8 @@ public abstract class Script : Component
     {
         OnUpdate((float)gameTime.ElapsedGameTime.TotalSeconds);
     }
+
+
 
     // ---------------------------------------------------------------- convenience methods
 
