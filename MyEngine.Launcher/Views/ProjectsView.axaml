@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MyEngine.Launcher.Views.ProjectsView">
 
-  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="36,32,36,20">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="26,28,26,20">
 
     <!-- Header -->
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
@@ -31,11 +31,10 @@
     <Border Grid.Row="1" Margin="0,26,0,6" Padding="0,0,0,10"
             BorderBrush="{DynamicResource PreyLine}" BorderThickness="0,0,0,1"
             IsVisible="{Binding HasProjects}">
-      <Grid ColumnDefinitions="64,*,120,150,130,96,44">
+      <Grid ColumnDefinitions="62,*,116,100,76,44">
         <TextBlock Grid.Column="1" Classes="colhead" Text="Name" />
-        <TextBlock Grid.Column="2" Classes="colhead" Text="Created" />
-        <TextBlock Grid.Column="3" Classes="colhead" Text="Last opened" />
-        <TextBlock Grid.Column="4" Classes="colhead" Text="Editor" />
+        <TextBlock Grid.Column="2" Classes="colhead" Text="Last opened" />
+        <TextBlock Grid.Column="3" Classes="colhead" Text="Editor" />
       </Grid>
     </Border>
 
@@ -45,44 +44,43 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Border Classes="row">
-              <Grid ColumnDefinitions="64,*,120,150,130,96,44">
+              <Grid ColumnDefinitions="62,*,116,100,76,44">
 
-                <Border Grid.Column="0" Classes="tile" Classes.pinned="{Binding IsPinned}"
+                <Border Grid.Column="0" ToolTip.Tip="{Binding CreatedDisplay, StringFormat='Created: {0}'}" Classes="tile" Classes.pinned="{Binding IsPinned}"
                         HorizontalAlignment="Left" Margin="12,0,0,0">
                   <TextBlock Text="{Binding Monogram}" FontSize="16" FontWeight="Bold"
                              HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
 
                 <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
-                  <Grid ColumnDefinitions="Auto,Auto,*">
-                    <TextBlock Grid.Column="0" Classes="rowTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="320" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="rowTitle" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                     <Path Grid.Column="1" Classes="icon" Data="{StaticResource IconPin}" Width="13" Height="13"
                           Stroke="{DynamicResource PreyAccent}" Margin="8,0,0,0" VerticalAlignment="Center"
                           IsVisible="{Binding IsPinned}" ToolTip.Tip="Pinned to the top" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Classes="caption" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="0" Classes="caption" Text="{Binding Path}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1" Classes="caption warn" Text="Folder not found" FontWeight="SemiBold"
                                Margin="10,0,0,0" IsVisible="{Binding IsMissing}" />
                   </Grid>
                 </StackPanel>
 
-                <TextBlock Grid.Column="2" Classes="cell" Text="{Binding CreatedDisplay}" VerticalAlignment="Center" />
 
-                <StackPanel Grid.Column="3" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding LastOpenedFull}">
+                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding LastOpenedFull}">
                   <TextBlock Classes="cell" Text="{Binding LastOpenedDisplay}" />
                   <TextBlock Classes="caption" Text="{Binding LastOpenedRelative}" Foreground="{DynamicResource PreyTextFaint}" />
                 </StackPanel>
 
-                <Border Grid.Column="4" Classes="chip" Classes.problem="{Binding VersionIsProblem}">
+                <Border Grid.Column="3" Classes="chip" Classes.problem="{Binding VersionIsProblem}">
                   <TextBlock Classes="caption" Text="{Binding VersionLabel}" Foreground="{DynamicResource PreyText}"
                              TextTrimming="CharacterEllipsis" MaxWidth="96" />
                 </Border>
 
-                <Button Grid.Column="5" Theme="{StaticResource GhostButton}" Content="Open" Padding="16,7"
+                <Button Grid.Column="4" Theme="{StaticResource GhostButton}" Content="Open" Padding="16,7"
                         HorizontalAlignment="Center" VerticalAlignment="Center" Command="{Binding OpenCommand}" />
 
-                <Button Grid.Column="6" Theme="{StaticResource IconButton}" ToolTip.Tip="More options"
+                <Button Grid.Column="5" Theme="{StaticResource IconButton}" ToolTip.Tip="More options"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
                   <Path Classes="icon" Data="{StaticResource IconMoreVertical}" Width="18" Height="18" StrokeThickness="3" />
                   <Button.Flyout>

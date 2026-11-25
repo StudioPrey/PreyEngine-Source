@@ -14,41 +14,54 @@
 
   <Grid>
 
-    <Grid ColumnDefinitions="76,*">
+    <Grid ColumnDefinitions="184,*">
 
       <!-- ================= Sidebar ================= -->
       <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto" Margin="0,22,0,18">
 
-        <Path Grid.Row="0" Classes="mark" Data="{StaticResource PreyMark}"
-              Width="28" Height="30" HorizontalAlignment="Center" Margin="0,2,0,30"
-              ToolTip.Tip="PreyEngine" />
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="18,4,8,30">
+          <Path Classes="mark" Data="{StaticResource PreyMark}" Width="27" Height="32" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="PreyEngine" FontSize="18" FontWeight="Bold" />
+            <TextBlock Classes="caption" Text="Launcher" />
+          </StackPanel>
+        </StackPanel>
 
         <StackPanel Grid.Row="1" Spacing="6">
 
           <Grid Height="52">
             <Border Classes="blade" IsVisible="{Binding IsProjectsPage}" />
             <Button Theme="{StaticResource NavButton}" Classes.active="{Binding IsProjectsPage}"
-                    Command="{Binding ShowProjectsCommand}" ToolTip.Tip="Projects"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Path Classes="icon" Data="{StaticResource IconFolder}" Width="22" Height="22" />
+                    Command="{Binding ShowProjectsCommand}" AutomationProperties.Name="Projects"
+                    Width="164" Height="44" HorizontalContentAlignment="Left" Padding="12,0" CornerRadius="10" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path Classes="icon" Data="{StaticResource IconFolder}" Width="22" Height="22" />
+                <TextBlock Text="Projects" VerticalAlignment="Center" />
+              </StackPanel>
             </Button>
           </Grid>
 
           <Grid Height="52">
             <Border Classes="blade" IsVisible="{Binding IsEditorVersionsPage}" />
             <Button Theme="{StaticResource NavButton}" Classes.active="{Binding IsEditorVersionsPage}"
-                    Command="{Binding ShowEditorVersionsCommand}" ToolTip.Tip="Editor versions"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Path Classes="icon" Data="{StaticResource IconTerminal}" Width="22" Height="22" />
+                    Command="{Binding ShowEditorVersionsCommand}" AutomationProperties.Name="Editor versions"
+                    Width="164" Height="44" HorizontalContentAlignment="Left" Padding="12,0" CornerRadius="10" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path Classes="icon" Data="{StaticResource IconTerminal}" Width="22" Height="22" />
+                <TextBlock Text="Editor versions" VerticalAlignment="Center" />
+              </StackPanel>
             </Button>
           </Grid>
 
           <Grid Height="52">
             <Border Classes="blade" IsVisible="{Binding IsDocsPage}" />
             <Button Theme="{StaticResource NavButton}" Classes.active="{Binding IsDocsPage}"
-                    Command="{Binding ShowDocsCommand}" ToolTip.Tip="Documentation"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Path Classes="icon" Data="{StaticResource IconNewspaper}" Width="22" Height="22" />
+                    Command="{Binding ShowDocsCommand}" AutomationProperties.Name="Documentation"
+                    Width="164" Height="44" HorizontalContentAlignment="Left" Padding="12,0" CornerRadius="10" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path Classes="icon" Data="{StaticResource IconNewspaper}" Width="22" Height="22" />
+                <TextBlock Text="Documentation" VerticalAlignment="Center" />
+              </StackPanel>
             </Button>
           </Grid>
 
@@ -57,9 +70,12 @@
         <Grid Grid.Row="2" Height="52">
           <Border Classes="blade" IsVisible="{Binding IsSettingsPage}" />
           <Button Theme="{StaticResource NavButton}" Classes.active="{Binding IsSettingsPage}"
-                  Command="{Binding ShowSettingsCommand}" ToolTip.Tip="Settings"
-                  HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Path Classes="icon" Data="{StaticResource IconGear}" Width="22" Height="22" />
+                  Command="{Binding ShowSettingsCommand}" AutomationProperties.Name="Settings"
+                  Width="164" Height="44" HorizontalContentAlignment="Left" Padding="12,0" CornerRadius="10" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Classes="icon" Data="{StaticResource IconGear}" Width="22" Height="22" />
+              <TextBlock Text="Settings" VerticalAlignment="Center" />
+            </StackPanel>
           </Button>
         </Grid>
 
@@ -69,7 +85,7 @@
       <Border Grid.Column="1" Margin="0,10,10,10"
               Background="{DynamicResource PreySurface}"
               BorderBrush="{DynamicResource PreyLine}" BorderThickness="1"
-              CornerRadius="28,6,28,6">
+              CornerRadius="16">
         <Grid>
 
           <Panel Classes="page" Classes.shown="{Binding IsProjectsPage}" IsVisible="{Binding IsProjectsPage}">
