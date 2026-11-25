@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="MyEngine.Launcher.Views.ProjectsView">
 
-  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="26,28,26,20">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="26,28,26,20">
 
     <!-- Header -->
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
@@ -28,7 +28,10 @@
     </Grid>
 
     <!-- Column headings -->
-    <Border Grid.Row="1" Margin="0,26,0,6" Padding="0,0,0,10"
+    <TextBox Grid.Row="1" x:Name="ProjectSearch" Margin="0,18,0,0" IsVisible="{Binding HasProjects}"
+             AutomationProperties.Name="Search projects" Watermark="Search by project name or folder"
+             Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    <Border Grid.Row="2" Margin="0,14,0,4" Padding="0,0,0,8"
             BorderBrush="{DynamicResource PreyLine}" BorderThickness="0,0,0,1"
             IsVisible="{Binding HasProjects}">
       <Grid ColumnDefinitions="62,*,116,100,76,44">
@@ -39,8 +42,14 @@
     </Border>
 
     <!-- Project rows -->
-    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasProjects}">
-      <ItemsControl ItemsSource="{Binding Projects}">
+    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasProjects}">
+      <ItemsControl ItemsSource="{Binding ProjectGroups}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel>
+              <TextBlock Classes="h3" Text="Pinned" Margin="8,10,0,4" IsVisible="{Binding Key}" />
+              <TextBlock Classes="h3" Text="Recent" Margin="8,10,0,4" IsVisible="{Binding !Key}" />
+              <ItemsControl ItemsSource="{Binding}">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Border Classes="row">
@@ -77,7 +86,10 @@
                              TextTrimming="CharacterEllipsis" MaxWidth="96" />
                 </Border>
 
-                <Button Grid.Column="4" Theme="{StaticResource GhostButton}" Content="Open" Padding="16,7"
+                <Button Grid.Column="4" Theme="{StaticResource GhostButton}" Content="Locate" Padding="10,7"
+                        IsVisible="{Binding IsMissing}" Click="OnLocateClick" ToolTip.Tip="Choose the new project folder"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Button Grid.Column="4" Theme="{StaticResource GhostButton}" Content="Open" Padding="16,7" IsVisible="{Binding !IsMissing}"
                         HorizontalAlignment="Center" VerticalAlignment="Center" Command="{Binding OpenCommand}" />
 
                 <Button Grid.Column="5" Theme="{StaticResource IconButton}" ToolTip.Tip="More options"
@@ -105,10 +117,18 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </ScrollViewer>
 
     <!-- Empty state -->
-    <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="360"
+    <StackPanel Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsVisible="{Binding HasNoMatches}">
+      <TextBlock Classes="h2" Text="No matching projects" />
+      <Button Theme="{StaticResource GhostButton}" Content="Clear search" HorizontalAlignment="Center" Click="OnClearSearch" />
+    </StackPanel>
+    <StackPanel Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="360"
                 IsVisible="{Binding HasNoProjects}">
       <Path Classes="mark" Data="{StaticResource PreyMark}" Width="46" Height="50" HorizontalAlignment="Center"
             Fill="{DynamicResource PreyTextFaint}" />
@@ -120,7 +140,7 @@
     </StackPanel>
 
     <!-- Status line -->
-    <TextBlock Grid.Row="3" Classes="caption" Text="{Binding StatusMessage}" Margin="0,12,0,0" TextTrimming="CharacterEllipsis" />
+    <TextBlock Grid.Row="4" Classes="caption" Text="{Binding StatusMessage}" Margin="0,12,0,0" TextWrapping="Wrap" />
 
   </Grid>
 

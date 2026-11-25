@@ -11,6 +11,20 @@ public partial class ProjectsView : UserControl
         InitializeComponent();
     }
 
+    private async void OnLocateClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm ||
+            sender is not Button { DataContext: ProjectListItemViewModel item }) return;
+        var folder = await FolderPicker.PickAsync(this, $"Locate {item.Name}");
+        if (folder != null) vm.RelocateProject(item, folder);
+    }
+
+    private void OnClearSearch(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm) vm.SearchText = "";
+        ProjectSearch.Focus();
+    }
+
     /// <summary>"Open folder": pick an existing project folder and open it right away (the old
     /// "Add + Open" box, minus the typing).</summary>
     private async void OnOpenFolderClick(object? sender, RoutedEventArgs e)

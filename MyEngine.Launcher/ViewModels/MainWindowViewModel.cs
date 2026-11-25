@@ -30,6 +30,26 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _isBusy;
 
     public ObservableCollection<ProjectListItemViewModel> Projects { get; } = new();
+    public IReadOnlyList<IGrouping<bool, ProjectListItemViewModel>> ProjectGroups { get; private set; }
+        = Array.Empty<IGrouping<bool, ProjectListItemViewModel>>();
+    public bool HasNoMatches => HasProjects && ProjectGroups.Count == 0;
+    private string _searchText = "";
+    public string SearchText
+    {
+        get => _searchText;
+        set { if (SetProperty(ref _searchText, value ?? "")) FilterProjects(); }
+    }
+
+    private void FilterProjects()
+    {
+        var query = SearchText.Trim();
+        ProjectGroups = Projects.Where(item =>
+                item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                item.Path.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(item => item.IsPinned).ToArray();
+        OnPropertyChanged(nameof(ProjectGroups));
+        OnPropertyChanged(nameof(HasNoMatches));
+    }
 
     // ------------------------------------------------------------ child view models
 
@@ -154,6 +174,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             Projects.Add(item);
         }
 
+        FilterProjects();
         OnPropertyChanged(nameof(HasNoEditorVersions));
         OnPropertyChanged(nameof(HasNoProjects));
         OnPropertyChanged(nameof(HasProjects));
@@ -321,7 +342,8 @@ public sealed class MainWindowViewModel : ViewModelBase
             if (!Directory.Exists(project.Path))
             {
                 // Without this the editor would quietly create an empty project at the old path.
-                Launch.FailStep(0, $"This project's folder no longer exists:\n{project.Path}\nMove it back, or remove the project from the list.");
+                ReloadProjectList();
+                Launch.FailStep(0, $"This project's folder no longer exists:\n{project.Path}\nClose this message and choose Locate to select its new folder.");
                 return;
             }
             Launch.CompleteStep(0);
@@ -424,6 +446,36 @@ public sealed class MainWindowViewModel : ViewModelBase
     }
 
     // ------------------------------------------------------------ list actions
+
+    public void RelocateProject(ProjectListItemViewModel item, string folder)
+    {
+        var previous = item.Path;
+        try
+        {
+            var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            if (!Directory.Exists(Path.Combine(destination, "Assets")))
+            {
+                StatusMessage = "Choose the project folder that contains Assets.";
+                return;
+            }
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (_projects.Projects.Any(project => project != item.Model &&
+                string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(project.Path)), destination, comparison)))
+            {
+                StatusMessage = "That folder already belongs to another project in your list.";
+                return;
+            }
+            item.Model.Path = destination;
+            _projects.Save();
+            StatusMessage = $"Updated the folder for '{item.Name}'.";
+        }
+        catch (Exception ex)
+        {
+            item.Model.Path = previous;
+            StatusMessage = $"Couldn't update the project folder: {ex.Message}";
+        }
+        ReloadProjectList();
+    }
 
     public void RemoveProject(ProjectListItemViewModel item)
     {
