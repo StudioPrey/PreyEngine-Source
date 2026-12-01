@@ -9,6 +9,7 @@ using MyEngine.Core.ECS;
 using MyEngine.Core.Physics;
 using MyEngine.Core.SceneSystem;
 using MyEngine.Core.Scripting;
+using MyEngine.Core.UI;
 using MyEngine.Editor.UndoSystem;
 
 namespace MyEngine.Editor.Panels;
@@ -143,11 +144,17 @@ public static class InspectorPanel
                 case Script script:
                     DrawScript(script, state);
                     break;
+                case MissingScript missing:
+                    ImGui.TextWrapped($"Missing script: {missing.TypeName}. Saved fields are preserved. Restore the script and reload the scene.");
+                    break;
                 case SpriteAnimation anim:
                     DrawSpriteAnimation(anim, state);
                     break;
                 case AudioSource audio:
                     DrawAudioSource(audio, state);
+                    break;
+                case UiCanvas or UiRect or UiImage or UiButton:
+                    UiInspectorPanel.Draw(component, state);
                     break;
             }
         }
@@ -158,6 +165,7 @@ public static class InspectorPanel
 
         if (ImGui.BeginPopup("AddComponentPopup"))
         {
+            UiInspectorPanel.DrawAddMenu(go, state);
             if (go.GetComponent<SpriteRenderer>() == null && ImGui.MenuItem("Sprite Renderer"))
                 AddComponent<SpriteRenderer>(go, state, "Add Sprite Renderer");
             if (go.GetComponent<Camera2D>() == null && ImGui.MenuItem("Camera 2D"))
@@ -544,7 +552,12 @@ public static class InspectorPanel
             ImGui.TextDisabled("No exposed fields.");
         else
             foreach (var field in fields)
+            {
+                var header = ScriptSerialization.GetHeader(field);
+                if (header != null)
+                    ImGui.TextDisabled(header.Text);
                 DrawScriptField(script, field, state.Undo);
+            }
 
         ImGui.Spacing();
 
@@ -570,13 +583,16 @@ public static class InspectorPanel
     private static void DrawScriptField(Script script, FieldInfo field, UndoStack undo)
     {
         string label = field.Name;
+        var range = ScriptSerialization.GetRange(field);
+        var tooltip = ScriptSerialization.GetTooltip(field);
 
         if (field.FieldType == typeof(float))
         {
             float before = (float)(field.GetValue(script) ?? 0f);
             float v = before;
             InspectorUi.Label(label);
-            if (ImGui.DragFloat("##" + label, ref v, 0.1f)) field.SetValue(script, v);
+            if (range != null ? ImGui.SliderFloat("##" + label, ref v, range.Min, range.Max) : ImGui.DragFloat("##" + label, ref v, 0.1f))
+                field.SetValue(script, v);
             ImGuiUndo.Track(undo, $"Change {field.Name}", before, (float)field.GetValue(script)!, x => field.SetValue(script, x));
         }
         else if (field.FieldType == typeof(int))
@@ -584,7 +600,8 @@ public static class InspectorPanel
             int before = (int)(field.GetValue(script) ?? 0);
             int v = before;
             InspectorUi.Label(label);
-            if (ImGui.DragInt("##" + label, ref v)) field.SetValue(script, v);
+            if (range != null ? ImGui.SliderInt("##" + label, ref v, (int)range.Min, (int)range.Max) : ImGui.DragInt("##" + label, ref v))
+                field.SetValue(script, v);
             ImGuiUndo.Track(undo, $"Change {field.Name}", before, (int)field.GetValue(script)!, x => field.SetValue(script, x));
         }
         else if (field.FieldType == typeof(bool))
@@ -603,6 +620,35 @@ public static class InspectorPanel
             if (ImGui.InputText("##" + label, ref v, 512)) field.SetValue(script, v);
             ImGuiUndo.Track(undo, $"Change {field.Name}", before, (string)(field.GetValue(script) ?? ""), x => field.SetValue(script, x));
         }
+        else if (field.FieldType == typeof(Microsoft.Xna.Framework.Vector2))
+        {
+            var before = (Microsoft.Xna.Framework.Vector2)(field.GetValue(script) ?? Microsoft.Xna.Framework.Vector2.Zero);
+            var value = before;
+            InspectorUi.Label(label);
+            ImGui.PushID(label);
+            float x = value.X;
+            float y = value.Y;
+            bool changed = ImGui.DragFloat("X", ref x, 0.1f) | ImGui.DragFloat("Y", ref y, 0.1f);
+            ImGui.PopID();
+            if (changed) field.SetValue(script, new Microsoft.Xna.Framework.Vector2(x, y));
+            ImGuiUndo.Track(undo, $"Change {field.Name}", before,
+                (Microsoft.Xna.Framework.Vector2)(field.GetValue(script) ?? Microsoft.Xna.Framework.Vector2.Zero),
+                value => field.SetValue(script, value));
+        }
+        else if (field.FieldType.IsEnum)
+        {
+            var names = Enum.GetNames(field.FieldType);
+            var before = (Enum)(field.GetValue(script) ?? Enum.GetValues(field.FieldType).GetValue(0)!);
+            int index = Array.IndexOf(names, before.ToString());
+            InspectorUi.Label(label);
+            if (ImGui.Combo("##" + label, ref index, string.Join("\0", names) + "\0"))
+                field.SetValue(script, Enum.Parse(field.FieldType, names[index]));
+            ImGuiUndo.Track(undo, $"Change {field.Name}", before,
+                (Enum)(field.GetValue(script) ?? before), value => field.SetValue(script, value));
+        }
+
+        if (tooltip != null && ImGui.IsItemHovered())
+            ImGui.SetTooltip(tooltip.Text);
     }
 
     // ---------------------------------------------------------------- sprite animation

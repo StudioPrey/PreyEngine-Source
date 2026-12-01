@@ -102,12 +102,25 @@ public static class PrefabSerializer
         var rotation = instanceRoot.Transform.LocalRotation;
         var scale = instanceRoot.Transform.LocalScale;
 
+        var sibling = instanceRoot.Transform.GetSiblingIndex();
+        var data = LoadData(path);
+        var previous = scene.GameObjects.ToHashSet();
+        GameObject fresh;
+        try
+        {
+            fresh = Instantiate(data, scene, parent, sourcePath: path);
+            fresh.Transform.LocalPosition = position;
+            fresh.Transform.LocalRotation = rotation;
+            fresh.Transform.LocalScale = scale;
+            fresh.Transform.SetSiblingIndex(sibling);
+        }
+        catch
+        {
+            foreach (var added in scene.GameObjects.Where(go => !previous.Contains(go)).ToArray())
+                if (added.Scene == scene) scene.Destroy(added);
+            throw;
+        }
         scene.Destroy(instanceRoot);
-
-        var fresh = Instantiate(path, scene, parent);
-        fresh.Transform.LocalPosition = position;
-        fresh.Transform.LocalRotation = rotation;
-        fresh.Transform.LocalScale = scale;
         return fresh;
     }
 }

@@ -7,6 +7,7 @@ using MyEngine.Core.Components;
 using MyEngine.Core.ECS;
 using MyEngine.Core.Physics;
 using MyEngine.Core.Scripting;
+using MyEngine.Core.UI;
 
 namespace MyEngine.Core.SceneSystem;
 
@@ -25,6 +26,9 @@ public sealed class GameObjectData
 {
     public Guid Id { get; set; }
     public Guid? ParentId { get; set; }
+    /// <summary>Optional UI sibling order. Absent in legacy/world-only data, which keeps its existing order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SiblingIndex { get; set; }
     public string Name { get; set; } = "GameObject";
     public bool Enabled { get; set; } = true;
     public string? SourcePrefabPath { get; set; }
@@ -45,6 +49,10 @@ public sealed class GameObjectData
 [JsonDerivedType(typeof(CircleCollider2DData), "CircleCollider2D")]
 [JsonDerivedType(typeof(SpriteAnimationData), "SpriteAnimation")]
 [JsonDerivedType(typeof(AudioSourceData), "AudioSource")]
+[JsonDerivedType(typeof(UiCanvasData), "UiCanvas")]
+[JsonDerivedType(typeof(UiRectData), "UiRect")]
+[JsonDerivedType(typeof(UiImageData), "UiImage")]
+[JsonDerivedType(typeof(UiButtonData), "UiButton")]
 [JsonDerivedType(typeof(LegacyRectTransformData), "RectTransform")]
 [JsonDerivedType(typeof(LegacyCanvasData), "Canvas")]
 [JsonDerivedType(typeof(LegacyUIImageData), "UIImage")]
@@ -66,6 +74,7 @@ public sealed class SpriteRendererData : ComponentData
 
 public sealed class Camera2DData : ComponentData
 {
+    public bool Enabled { get; set; } = true;
     public float Zoom { get; set; } = 1f;
     public bool IsActive { get; set; } = true;
     public Guid? FollowTargetId { get; set; }
@@ -195,6 +204,12 @@ public sealed class ScriptComponentData : ComponentData
     public Dictionary<string, string> Fields { get; set; } = new();
 }
 
+public sealed class MissingScript : Component
+{
+    internal ScriptComponentData Data { get; set; } = new();
+    public string TypeName => Data.TypeName;
+}
+
 /// <summary>
 /// Converts between the runtime Scene/GameObject graph and a flat, human-readable JSON file.
 /// Also backs Prefabs (see PrefabSerializer) and the in-memory clone used for Play Mode, since
@@ -218,6 +233,7 @@ public static class SceneSerializer
         {
             Id = go.Id,
             ParentId = go.Parent?.Id,
+            SiblingIndex = UiComponentSerialization.CaptureSiblingIndex(go),
             Name = go.Name,
             Enabled = go.Enabled,
             SourcePrefabPath = go.SourcePrefabPath,
@@ -246,6 +262,8 @@ public static class SceneSerializer
     {
         switch (c)
         {
+            case UiCanvas or UiRect or UiImage or UiButton:
+                return UiComponentSerialization.Capture(c);
             case SpriteRenderer sr:
                 return new SpriteRendererData
                 {
@@ -262,6 +280,7 @@ public static class SceneSerializer
                 return new Camera2DData
                 {
                     Zoom = cam.Zoom,
+                    Enabled = cam.Enabled,
                     IsActive = cam.IsActive,
                     FollowTargetId = cam.FollowTarget?.Id,
                     FollowSmoothing = cam.FollowSmoothing,
@@ -274,6 +293,8 @@ public static class SceneSerializer
                 };
             case Script script:
                 return ScriptSerialization.Capture(script);
+            case MissingScript missing:
+                return new ScriptComponentData { TypeName = missing.TypeName, Fields = new(missing.Data.Fields) };
             case Rigidbody2D rb:
                 return new Rigidbody2DData
                 {
@@ -352,6 +373,9 @@ public static class SceneSerializer
     {
         switch (cData)
         {
+            case UiComponentData ui:
+                UiComponentSerialization.Apply(go, ui);
+                break;
             case SpriteRendererData sr:
                 var renderer = go.AddComponent<SpriteRenderer>();
                 renderer.TexturePath = sr.TexturePath;
@@ -362,6 +386,7 @@ public static class SceneSerializer
             case Camera2DData cam:
                 var camera = go.AddComponent<Camera2D>();
                 camera.Zoom = cam.Zoom;
+                camera.Enabled = cam.Enabled;
                 camera.IsActive = cam.IsActive;
                 camera.FollowSmoothing = cam.FollowSmoothing;
                 camera.FollowOffset = new Vector2(cam.FollowOffsetX, cam.FollowOffsetY);
@@ -369,7 +394,12 @@ public static class SceneSerializer
                 break;
             case ScriptComponentData scriptData:
                 var scriptType = ScriptRegistry.Find(scriptData.TypeName);
-                if (scriptType == null) break; // "missing script" — skip rather than fail the whole load
+                if (scriptType == null)
+                {
+                    go.AddComponent<MissingScript>().Data = new ScriptComponentData
+                        { TypeName = scriptData.TypeName, Fields = new(scriptData.Fields) };
+                    break;
+                }
                 var script = (Script)go.AddComponent(scriptType);
                 ScriptSerialization.Apply(script, scriptData);
                 break;
@@ -484,6 +514,7 @@ public static class SceneSerializer
             }
         }
 
+        UiComponentSerialization.RestoreSiblingOrder(objects, lookup);
         return lookup;
     }
 

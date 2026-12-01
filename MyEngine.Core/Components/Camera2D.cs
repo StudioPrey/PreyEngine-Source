@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using MyEngine.Core.ECS;
+using MyEngine.Core.SceneSystem;
 
 namespace MyEngine.Core.Components;
 
@@ -10,6 +11,18 @@ namespace MyEngine.Core.Components;
 /// </summary>
 public sealed class Camera2D : Component
 {
+    public static (Matrix View, float Zoom, Color Background) ResolveView(Scene scene, Vector2 viewportSize)
+    {
+        foreach (var go in scene.GameObjects)
+        {
+            if (!go.ActiveInHierarchy) continue;
+            foreach (var component in go.Components)
+                if (component is Camera2D { Enabled: true, IsActive: true } camera)
+                    return (camera.GetViewMatrix(viewportSize), camera.Zoom, camera.BackgroundColor);
+        }
+        return (Matrix.CreateTranslation(viewportSize.X * 0.5f, viewportSize.Y * 0.5f, 0f), 1f, new Color(30, 30, 35));
+    }
+
     public float Zoom { get; set; } = 1f;
     public bool IsActive { get; set; } = true;
     public Color BackgroundColor { get; set; } = new Color(30, 30, 35);
@@ -23,7 +36,7 @@ public sealed class Camera2D : Component
     /// <summary>Offset from the target's position, in world units (e.g. to look slightly ahead of the player).</summary>
     public Vector2 FollowOffset { get; set; } = Vector2.Zero;
 
-    public override void Update(GameTime gameTime)
+    public override void Update(float deltaTime)
     {
         if (FollowTarget == null) return;
 

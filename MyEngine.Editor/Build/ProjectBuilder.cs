@@ -29,7 +29,9 @@ public sealed class BuildResult
 /// build), compiles the project's scripts straight to a real .dll instead of loading them in-memory, copies
 /// Assets/ (skipping .cs source, which is compiled rather than shipped), and writes the small manifest the
 /// Runtime reads on startup. After that it ships the license notices next to the game, packs the folder into a
-/// ready-to-share .zip, and produces the Build Report. Runs synchronously — the Editor calls this from a background thread (see
+/// ready-to-share .zip, and produces the Build Report. A build can contain several scenes (the Build Settings scene
+/// list, see BuildSceneList): the list is validated first, all of it ships, and the manifest records it so the Runtime's
+/// SceneManager can switch between them. Runs synchronously — the Editor calls this from a background thread (see
 /// EditorApp's build-triggering code, which mirrors the existing script-hot-reload background pattern) so
 /// the multi-second `dotnet publish` step doesn't freeze the UI.
 /// </summary>
@@ -39,7 +41,10 @@ public static class ProjectBuilder
     private const string NoticesFolderName = "Notices";
     private const int MaxUnusedAssetsListed = 10;
 
-    public static BuildResult Build(string projectPath, ProjectSettings settings)
+    /// <param name="unsavedScenePaths">Scenes the Editor currently has unsaved changes in (paths relative to
+    /// Assets/, or absolute). A build only ever contains what is saved on disk, so any of these that are in the build
+    /// get a warning. Optional: null means "nothing known to be unsaved".</param>
+    public static BuildResult Build(string projectPath, ProjectSettings settings, IReadOnlyCollection<string>? unsavedScenePaths = null)
     {
         var stopwatch = Stopwatch.StartNew();
         var log = new List<string>();
@@ -53,14 +58,21 @@ public static class ProjectBuilder
 
         string assetsRoot = Path.Combine(projectPath, "Assets");
 
-        string? bootSceneRelative = ResolveBootSceneRelativePath(projectPath, assetsRoot, settings);
-        if (bootSceneRelative == null)
-            return Fail("No boot scene configured and no scene is currently open. Set one in Build Settings, or open a scene first.");
+        var scenePlan = BuildSceneList.Plan(projectPath, assetsRoot, settings);
+        if (!scenePlan.IsValid)
+        {
+            foreach (var error in scenePlan.Errors) Log("  " + error);
+            return Fail(scenePlan.Errors.Count == 1
+                ? scenePlan.Errors[0]
+                : $"{scenePlan.Errors.Count} problems in the scene list — first: {scenePlan.Errors[0]} (see the Console for all of them).");
+        }
 
-        string bootSceneAbsolute = Path.Combine(assetsRoot, bootSceneRelative);
-        if (!File.Exists(bootSceneAbsolute))
-            return Fail($"Boot scene not found on disk: Assets/{bootSceneRelative}");
-        Log($"Boot scene: Assets/{bootSceneRelative}");
+        string bootSceneRelative = scenePlan.BootScene;
+        Log($"Scenes in build ({scenePlan.Scenes.Count}):");
+        for (int i = 0; i < scenePlan.Scenes.Count; i++)
+            Log($"  {i}: Assets/{scenePlan.Scenes[i]}{(i == 0 ? "  (boot)" : "")}");
+        warnings.AddRange(scenePlan.Warnings);
+        AddUnsavedSceneWarnings(projectPath, assetsRoot, scenePlan.Scenes, unsavedScenePaths, warnings);
 
         string? runtimeCsproj = FindRuntimeProjectPath();
         if (runtimeCsproj == null)
@@ -70,18 +82,19 @@ public static class ProjectBuilder
                         "tree, not just a compiled Editor.");
         }
 
-        string outputDir = Path.Combine(projectPath, "Builds", SanitizeFolderName(settings.GameName));
-        Log($"Output folder: {outputDir}");
+        BuildOutput buildOutput;
         try
         {
-            if (Directory.Exists(outputDir)) Directory.Delete(outputDir, recursive: true);
-            Directory.CreateDirectory(outputDir);
+            buildOutput = new BuildOutput(Path.Combine(projectPath, "Builds"), SanitizeFolderName(settings.GameName), warnings.Add);
         }
         catch (Exception ex)
         {
             return Fail($"Could not prepare the output folder: {ex.Message}");
         }
 
+        using var transaction = buildOutput;
+        string outputDir = transaction.Staging;
+        Log($"Output folder: {transaction.Destination}");
         string iconPath = ResolveIconAbsolutePath(projectPath, settings, runtimeCsproj);
         Log($"Icon: {iconPath}");
         if (!string.IsNullOrWhiteSpace(settings.IconPath) && !File.Exists(Path.Combine(projectPath, settings.IconPath.Trim())))
@@ -105,14 +118,19 @@ public static class ProjectBuilder
         Log(hasScripts ? "Scripts compiled." : "No scripts to compile.");
 
         Log("Copying assets...");
-        int copiedFiles = CopyAssets(assetsRoot, Path.Combine(outputDir, "Assets"));
+        // With an explicit scene list only those scenes ship (scenes left out of it could never be loaded anyway);
+        // a single-scene build keeps copying every scene file, exactly as before.
+        var scenesToShip = scenePlan.IsExplicit ? scenePlan.Scenes : null;
+        int copiedFiles = CopyAssets(assetsRoot, Path.Combine(outputDir, "Assets"), scenesToShip, out int skippedScenes);
         Log($"Copied {copiedFiles} asset file(s).");
+        if (skippedScenes > 0) Log($"Left out {skippedScenes} scene file(s) that are not in the Build Settings scene list.");
 
         var manifest = new GameManifest
         {
             GameName = settings.GameName,
             Version = settings.GameVersion,
             BootScenePath = bootSceneRelative,
+            Scenes = scenePlan.Scenes.ToList(),
             WindowWidth = settings.WindowWidth,
             WindowHeight = settings.WindowHeight,
             Fullscreen = settings.Fullscreen,
@@ -131,16 +149,22 @@ public static class ProjectBuilder
             warnings.Add($"The '{NoticesFolderName}' folder (engine license notices) was not found next to MyEngine.Runtime, " +
                          "so this build was made WITHOUT it. Restore src/MyEngine.Runtime/Notices from the engine source.");
 
-        var unusedAssets = BuildReportBuilder.FindPossiblyUnusedAssets(assetsRoot);
+        var unusedAssets = BuildReportBuilder.FindPossiblyUnusedAssets(assetsRoot, scenesToShip);
         if (unusedAssets == null)
             warnings.Add("The unused-asset check was skipped because a scene, prefab or script file could not be read.");
         else if (unusedAssets.Count > 0)
             warnings.Add(FormatUnusedAssetsWarning(unusedAssets));
 
+        try { transaction.Publish(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Fail($"Could not publish the finished build: {ex.Message}");
+        }
+        outputDir = transaction.Destination;
         string? zipPath = CreateZip(outputDir, settings, Log, warnings);
 
         stopwatch.Stop();
-        var reportLines = BuildReportLines(settings, outputDir, zipPath, stopwatch.Elapsed, warnings);
+        var reportLines = BuildReportLines(settings, scenePlan, outputDir, zipPath, stopwatch.Elapsed, warnings);
         WriteReportFile(outputDir, reportLines, warnings);
 
         Log("Build succeeded.");
@@ -183,17 +207,18 @@ public static class ProjectBuilder
     private static string? CreateZip(string outputDir, ProjectSettings settings, Action<string> log, List<string> warnings)
     {
         string zipPath = GetZipPath(outputDir, settings);
+        string temporaryZip = zipPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             log($"Creating zip: {zipPath}");
-            if (File.Exists(zipPath)) File.Delete(zipPath);
-            ZipFile.CreateFromDirectory(outputDir, zipPath, CompressionLevel.Optimal, includeBaseDirectory: true);
+            ZipFile.CreateFromDirectory(outputDir, temporaryZip, CompressionLevel.Optimal, includeBaseDirectory: true);
+            File.Move(temporaryZip, zipPath, overwrite: true);
             return zipPath;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
             warnings.Add($"The build succeeded but the .zip could not be created: {ex.Message}");
-            try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch (Exception) { /* a half-written zip that can't be removed either — the warning above already tells the user the zip is not usable */ }
+            try { File.Delete(temporaryZip); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { warnings.Add(cleanup.Message); }
             return null;
         }
     }
@@ -215,7 +240,7 @@ public static class ProjectBuilder
                $"deleting them would make the download smaller: {shown}{more}.";
     }
 
-    private static List<string> BuildReportLines(ProjectSettings settings, string outputDir, string? zipPath, TimeSpan elapsed, List<string> warnings)
+    private static List<string> BuildReportLines(ProjectSettings settings, BuildScenePlan scenePlan, string outputDir, string? zipPath, TimeSpan elapsed, List<string> warnings)
     {
         var stats = BuildReportBuilder.Measure(outputDir);
         var lines = new List<string>
@@ -227,8 +252,11 @@ public static class ProjectBuilder
                 : "Zip: not created",
             $"Size on disk: {BuildReportBuilder.FormatBytes(stats.TotalBytes)} in {stats.FileCount} file(s)",
             $"  of which your assets: {BuildReportBuilder.FormatBytes(stats.AssetBytes)} in {stats.AssetFileCount} file(s)",
-            "Largest files:",
+            $"Scenes ({scenePlan.Scenes.Count}):",
         };
+        for (int i = 0; i < scenePlan.Scenes.Count; i++)
+            lines.Add($"  {i}  {scenePlan.Scenes[i]}{(i == 0 ? "  (boot)" : "")}");
+        lines.Add("Largest files:");
         foreach (var (relativePath, bytes) in stats.LargestFiles)
             lines.Add($"  {BuildReportBuilder.FormatBytes(bytes),9}  {relativePath}");
 
@@ -250,29 +278,6 @@ public static class ProjectBuilder
         {
             warnings.Add($"The build report could not be saved as a text file: {ex.Message}");
         }
-    }
-
-    private static string? ResolveBootSceneRelativePath(string projectPath, string assetsRoot, ProjectSettings settings)
-    {
-        if (!string.IsNullOrWhiteSpace(settings.BootScenePath))
-        {
-            var path = settings.BootScenePath.Trim().Replace('\\', '/').TrimStart('/');
-            // Forgiving of the common mistake of typing "Assets/Scenes/Main.scene" here — this field is
-            // meant to already be relative to Assets/, same as GameManifest.BootScenePath.
-            if (path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase))
-                path = path["Assets/".Length..];
-            return path;
-        }
-
-        // Fall back to whatever scene was last open — stored relative to the project root (e.g.
-        // "Assets/Scenes/Main.scene"), but the manifest wants it relative to Assets/ instead.
-        if (!string.IsNullOrWhiteSpace(settings.LastOpenedScenePath))
-        {
-            var full = Path.Combine(projectPath, settings.LastOpenedScenePath);
-            return Path.GetRelativePath(assetsRoot, full).Replace('\\', '/');
-        }
-
-        return null;
     }
 
     /// <summary>Walks up from wherever the Editor is actually running from (which varies with build
@@ -356,20 +361,35 @@ public static class ProjectBuilder
     }
 
     /// <summary>Copies everything under Assets/ except .cs source files (those get compiled into
-    /// GameScripts.dll instead — shipping the source too would be dead weight and needlessly exposes it).</summary>
-    private static int CopyAssets(string sourceRoot, string destRoot)
+    /// GameScripts.dll instead — shipping the source too would be dead weight and needlessly exposes it).
+    /// When <paramref name="scenesToShip"/> is given, .scene files that are not in it are left out too and counted
+    /// in <paramref name="skippedScenes"/>; null ships every scene file.</summary>
+    private static int CopyAssets(string sourceRoot, string destRoot, IReadOnlyCollection<string>? scenesToShip, out int skippedScenes)
     {
         int count = 0;
+        skippedScenes = 0;
         Directory.CreateDirectory(destRoot);
 
         if (!Directory.Exists(sourceRoot)) return count;
 
+        HashSet<string>? allowedScenes = scenesToShip == null
+            ? null
+            : new HashSet<string>(scenesToShip, StringComparer.OrdinalIgnoreCase);
+
         foreach (var file in Directory.GetFiles(sourceRoot, "*", SearchOption.AllDirectories))
         {
-            if (string.Equals(Path.GetExtension(file), ".cs", StringComparison.OrdinalIgnoreCase))
+            var extension = Path.GetExtension(file);
+            if (string.Equals(extension, ".cs", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var relative = Path.GetRelativePath(sourceRoot, file);
+            if (allowedScenes != null && string.Equals(extension, ".scene", StringComparison.OrdinalIgnoreCase) &&
+                !allowedScenes.Contains(MyEngine.Core.SceneSystem.SceneManager.NormalizePath(relative)))
+            {
+                skippedScenes++;
+                continue;
+            }
+
             var dest = Path.Combine(destRoot, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
             File.Copy(file, dest, overwrite: true);
@@ -377,6 +397,24 @@ public static class ProjectBuilder
         }
 
         return count;
+    }
+
+    /// <summary>A build only contains what is saved on disk. For every scene of the build that the Editor reports
+    /// as having unsaved changes, say so — otherwise the shipped game quietly lacks the latest edits.</summary>
+    private static void AddUnsavedSceneWarnings(string projectPath, string assetsRoot, IReadOnlyList<string> buildScenes,
+        IReadOnlyCollection<string>? unsavedScenePaths, List<string> warnings)
+    {
+        if (unsavedScenePaths == null) return;
+
+        var inBuild = new HashSet<string>(buildScenes, StringComparer.OrdinalIgnoreCase);
+        foreach (var unsaved in unsavedScenePaths)
+        {
+            string? entry = Path.IsPathRooted(unsaved)
+                ? BuildSceneList.ToListEntry(assetsRoot, unsaved)
+                : MyEngine.Core.SceneSystem.SceneManager.NormalizePath(unsaved);
+            if (entry != null && inBuild.Contains(entry))
+                warnings.Add($"Scene '{entry}' has unsaved changes, so the build contains its last SAVED version. Save the scene (Ctrl+S) and build again to include them.");
+        }
     }
 
     private static string SanitizeFolderName(string name)

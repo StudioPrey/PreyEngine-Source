@@ -665,20 +665,16 @@ public class EditorApp : Game
     {
         if (_sceneTarget == null) return;
 
-        var camera = _state.ActiveScene.GameObjects
-            .Select(g => g.GetComponent<Camera2D>())
-            .FirstOrDefault(c => c != null && c.IsActive);
-
-        GraphicsDevice.SetRenderTarget(_sceneTarget);
-        GraphicsDevice.Clear(camera?.BackgroundColor ?? new Color(30, 30, 35));
-
         var targetSize = new Vector2(_sceneTarget.Width, _sceneTarget.Height);
+        var gameView = Camera2D.ResolveView(_state.ActiveScene, targetSize);
+        GraphicsDevice.SetRenderTarget(_sceneTarget);
+        GraphicsDevice.Clear(gameView.Background);
+
         if (_state.IsPlaying)
         {
             // Exactly what the real, active Camera2D sees — matches what a player would see.
-            _currentViewMatrix = camera?.GetViewMatrix(targetSize)
-                                  ?? Matrix.CreateTranslation(targetSize.X / 2f, targetSize.Y / 2f, 0f);
-            _currentZoom = camera?.Zoom ?? 1f;
+            _currentViewMatrix = gameView.View;
+            _currentZoom = gameView.Zoom;
         }
         else
         {
