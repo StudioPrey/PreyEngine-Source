@@ -11,6 +11,8 @@ using MyEngine.Core.Rendering;
 using MyEngine.Core.Saving;
 using MyEngine.Core.SceneSystem;
 using MyEngine.Core.Scripting;
+using MyEngine.Core.UI;
+using MyEngine.UI.MonoGame;
 using MyEngine.Editor.Build;
 using MyEngine.Editor.Panels;
 using MyEngine.Editor.Scripting;
@@ -45,6 +47,14 @@ public class EditorApp : Game
     private float _currentZoom = 1f;
     private System.Numerics.Vector2 _lastViewportMin;
     private System.Numerics.Vector2 _lastViewportMax;
+    private bool _viewportInputAvailable;
+    private Scene? _uiScene;
+    private UiSceneAdapter? _sceneUi;
+    private MonoGameUiRenderer _uiRenderer = null!;
+    private readonly UiPointerSession _uiPointer = new();
+    private readonly UiViewportTools _uiTools = new();
+    private UiSceneViewRenderer _uiViewRenderer = null!;
+    private UiSceneView _uiView;
 
     // The Editor's OWN free-roam view of the scene while NOT playing — completely independent of any
     // Camera2D component (see UpdateEditorCameraInput's doc comment for why), so panning/zooming around
@@ -77,6 +87,9 @@ public class EditorApp : Game
 
     private bool _isBuilding;
     private readonly ConcurrentQueue<BuildResult> _pendingBuildResults = new();
+
+    // True while SceneManager is set up for the current Play Mode session (see SyncSceneManagerWithPlayMode).
+    private bool _sceneManagerActive;
     private bool _showBuildSettings;
     private BuildResult? _lastBuildResult;
     private bool _showBuildReport;
@@ -93,11 +106,14 @@ public class EditorApp : Game
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         Window.AllowUserResizing = true;
+        Deactivated += (_, _) => { _sceneUi?.ResetInput(); _uiPointer.Reset(); _uiTools.Cancel(); };
     }
 
     protected override void LoadContent()
     {
         RenderContext.Initialize(GraphicsDevice);
+        _uiRenderer = new MonoGameUiRenderer(GraphicsDevice);
+        _uiViewRenderer = new UiSceneViewRenderer(_uiRenderer);
 
         _imGui = new ImGuiRenderer(this);
         EditorTheme.ApplyFont();
@@ -222,20 +238,156 @@ public class EditorApp : Game
 
         ProcessFileDrops();
         HandleGlobalShortcuts();
+        HandleToolbarRequests();
+        SyncSceneManagerWithPlayMode();
         UpdateWindowTitle();
+
+        float deltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
 
         // Refreshed every frame regardless of Play Mode (harmless while editing — nothing reads Input
         // outside a running script, and Time.Reset() on StartPlay() keeps TotalTime meaningful either way).
         CoreInput.Update();
-        Time.Update(gameTime);
+        Time.Update(deltaTime);
 
         if (_state.IsPlaying)
         {
-            _state.ActiveScene.Update(gameTime);
-            SaveData.TickAutoSave((float)gameTime.ElapsedGameTime.TotalSeconds);
+            UpdateGameUiInput();
+            _state.ActiveScene.Update(deltaTime);
+            SaveData.TickAutoSave(deltaTime);
+            ApplyPendingPlaySceneLoad();
         }
 
         base.Update(gameTime);
+    }
+
+    // ---------------------------------------------------------------- toolbar commands + scenes in Play Mode
+
+    /// <summary>Carries out what the Toolbar asked for this frame (it only raises flags — see Toolbar) and
+    /// publishes what the Editor is busy with so the Toolbar can show it.</summary>
+    private void HandleToolbarRequests()
+    {
+        if (_state.SaveRequested)
+        {
+            _state.ClearSaveRequest();
+            SaveCurrentScene();
+        }
+
+        if (_state.BuildRequested)
+        {
+            _state.ClearBuildRequest();
+            if (!_state.IsPlaying) TriggerBuild();
+        }
+
+        if (_state.BuildSettingsRequested)
+        {
+            _state.ClearBuildSettingsRequest();
+            _showBuildSettings = true;
+        }
+
+        _state.IsCompilingScripts = _isCompiling;
+        _state.IsBuilding = _isBuilding;
+    }
+
+    /// <summary>Saves the open scene where it already lives; a scene that was never saved goes to the Scenes
+    /// folder under its own name (the same place "Save Scene As..." offers). Does nothing in Play Mode.</summary>
+    private void SaveCurrentScene()
+    {
+        if (_state.IsPlaying) return;
+        SaveScene(_state.CurrentScenePath ?? Path.Combine(_state.ScenesFolder, $"{_state.EditScene.Name}.scene"));
+    }
+
+    /// <summary>Keeps SceneManager in step with Play Mode: when a play session starts it is given the Build
+    /// Settings scene list (the exact list the exported game will have), and when the session ends it is cleared.
+    /// Runs before the first scene update of the session, so scripts can already use it in Awake/Start.</summary>
+    private void SyncSceneManagerWithPlayMode()
+    {
+        if (_state.IsPlaying == _sceneManagerActive) return;
+        _sceneManagerActive = _state.IsPlaying;
+
+        if (!_sceneManagerActive)
+        {
+            SceneManager.Reset();
+            return;
+        }
+
+        SceneManager.ErrorLogger = message => _state.LogMessage($"ERROR: {message}");
+
+        string assetsRoot = _state.Assets.AssetsRoot;
+        string? current = _state.CurrentScenePath != null ? BuildSceneList.ToListEntry(assetsRoot, _state.CurrentScenePath) : null;
+
+        var scenes = BuildSceneList.Clean(_projectSettings.BuildScenes);
+        // No list = single-scene game: the open scene is the whole game, just as a single-scene build.
+        if (scenes.Count == 0 && current != null) scenes.Add(current);
+
+        SceneManager.Initialize(scenes, current);
+    }
+
+    /// <summary>Carries out a scene switch a script asked for during Play Mode (SceneManager.LoadScene...), right
+    /// after that frame's update. The next scene is read from disk — its SAVED state, like in a built game — and
+    /// replaces only the play scene: the scene being edited is untouched, so Stop returns to exactly where you were.
+    /// If the file cannot be loaded, the current scene keeps running and the reason goes to the Console.</summary>
+    private void ApplyPendingPlaySceneLoad()
+    {
+        if (!SceneManager.TryTakePendingLoad(out var relativePath)) return;
+
+        Scene next;
+        try
+        {
+            next = SceneSerializer.Load(Path.Combine(_state.Assets.AssetsRoot, relativePath));
+            _state.Assets.ResolveSceneAssets(next);
+        }
+        catch (Exception ex)
+        {
+            _state.LogMessage($"ERROR: could not load scene '{relativePath}' during Play Mode, staying in the current one: {ex.Message}");
+            return;
+        }
+
+        // The UI adapter was built on the old scene: release it before that scene is taken apart. The next
+        // EnsureSceneUi call builds a fresh one for the new scene.
+        _uiTools.Cancel();
+        _sceneUi?.Dispose();
+        _sceneUi = null;
+        _uiScene = null;
+        _uiPointer.Reset();
+
+        var previous = _state.SwapPlayScene(next);
+        SceneManager.NotifySceneLoaded(relativePath);
+        previous.Unload();
+        _state.LogMessage($"Play Mode: loaded scene '{relativePath}'.");
+    }
+
+    private UiSceneAdapter EnsureSceneUi()
+    {
+        if (!ReferenceEquals(_uiScene, _state.ActiveScene))
+        {
+            _uiTools.Cancel();
+            _sceneUi?.Dispose();
+            _uiScene = _state.ActiveScene;
+            _sceneUi = new UiSceneAdapter(_uiScene);
+            _uiPointer.Reset();
+        }
+        return _sceneUi!;
+    }
+
+    private void UpdateGameUiInput()
+    {
+        var ui = EnsureSceneUi();
+        var bounds = new UiRectF(_lastViewportMin.X, _lastViewportMin.Y,
+            _lastViewportMax.X - _lastViewportMin.X, _lastViewportMax.Y - _lastViewportMin.Y);
+        if (_sceneTarget == null || bounds.IsEmpty)
+        {
+            ui.ResetInput();
+            _uiPointer.Reset();
+            CoreInput.ConsumePrimaryPointer();
+            return;
+        }
+        var raw = CoreInput.GetUiPointer();
+        var size = new UiVec2(_sceneTarget.Width, _sceneTarget.Height);
+        var pointer = UiPointerSession.MapToTarget(raw, bounds, size);
+        if (_uiPointer.Update(ui, UiVec2.Zero, size, pointer,
+            IsActive && _viewportInputAvailable && !_isCompiling && !_isBuilding && _pendingDestructiveAction == null,
+            bounds.Contains(raw.Position)))
+            CoreInput.ConsumePrimaryPointer();
     }
 
     // ---------------------------------------------------------------- script compilation
@@ -302,10 +454,29 @@ public class EditorApp : Game
         _state.LogMessage($"Building '{_projectSettings.GameName}'...");
 
         var projectPath = _projectPath;
-        var settingsSnapshot = _projectSettings; // ProjectSettings is a plain data holder; safe to read from the background thread
+        // A copy, not the live object: the Build Settings window (and its scene list) can stay open and be edited
+        // while the build thread reads the settings.
+        var settingsSnapshot = _projectSettings.Clone();
+        // A build only contains what is saved on disk: tell it which scene has unsaved edits so it can warn.
+        var unsavedScenes = _state.IsDirty && _state.CurrentScenePath != null ? new[] { _state.CurrentScenePath } : null;
         Task.Run(() =>
         {
-            var result = ProjectBuilder.Build(projectPath, settingsSnapshot);
+            BuildResult result;
+            try
+            {
+                result = ProjectBuilder.Build(projectPath, settingsSnapshot, unsavedScenes);
+            }
+            catch (Exception ex)
+            {
+                // Without this an unexpected exception (a locked file while copying assets, say) would end the
+                // task silently, the result would never arrive, and the Editor would stay "building" forever.
+                result = new BuildResult
+                {
+                    Success = false,
+                    Message = $"The build stopped unexpectedly: {ex.Message}",
+                    LogLines = new[] { "BUILD FAILED: " + ex },
+                };
+            }
             _pendingBuildResults.Enqueue(result);
         });
     }
@@ -351,6 +522,12 @@ public class EditorApp : Game
 
         bool ctrl = io.KeyCtrl;
         if (!ctrl) return;
+
+        if (ImGui.IsKeyPressed(ImGuiKey.S) && !_isBuilding && !_isCompiling && _pendingDestructiveAction == null)
+        {
+            SaveCurrentScene();
+            return;
+        }
 
         if (ImGui.IsKeyPressed(ImGuiKey.Z) && !io.KeyShift) _state.PerformUndo();
         else if (ImGui.IsKeyPressed(ImGuiKey.Y) || (ImGui.IsKeyPressed(ImGuiKey.Z) && io.KeyShift)) _state.PerformRedo();
@@ -417,10 +594,13 @@ public class EditorApp : Game
     /// outside an active window resize, so that one-frame lag stays imperceptible on its own.</summary>
     private void UpdateEditorCameraInput()
     {
-        if (_state.IsPlaying) return;
+        if (_state.IsPlaying || !IsActive || _isCompiling || _isBuilding || _pendingDestructiveAction != null) return;
 
         var io = ImGui.GetIO();
+        if (io.WantTextInput || ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)) return;
         if (!IsOverViewport(io.MousePos)) return;
+
+        if (ImGui.IsMouseDown(ImGuiMouseButton.Right) || io.MouseWheel != 0f) _uiTools.Cancel();
 
         if (ImGui.IsMouseDown(ImGuiMouseButton.Right))
         {
@@ -507,7 +687,7 @@ public class EditorApp : Game
             // any component's, so navigating while you edit never touches the actual game camera's
             // configured Position/Zoom.
             _currentViewMatrix = Matrix.CreateTranslation(-_editorCameraPosition.X, -_editorCameraPosition.Y, 0f)
-                                  * Matrix.CreateScale(_editorCameraZoom)
+                                  * Matrix.CreateScale(_editorCameraZoom, _editorCameraZoom, 1f)
                                   * Matrix.CreateTranslation(targetSize.X / 2f, targetSize.Y / 2f, 0f);
             _currentZoom = _editorCameraZoom;
         }
@@ -520,15 +700,23 @@ public class EditorApp : Game
         // this same already-open batch, since it isn't part of the swappable game-content render path.
         RenderContext.Renderer2D.BeginScene(_currentViewMatrix);
 
-        if (_state.ShowGrid)
+        if (!_state.IsPlaying && _state.ShowGrid)
         {
             GridRenderer.Draw(RenderContext.SpriteBatch, RenderContext.Pixel, _currentViewMatrix,
                 new Vector2(_sceneTarget.Width, _sceneTarget.Height), _currentZoom);
         }
 
-        _state.ActiveScene.Draw(gameTime, MyEngine.Core.Physics.AABB2D.FromViewMatrix(_currentViewMatrix, targetSize));
+        _state.ActiveScene.Draw((float)gameTime.ElapsedGameTime.TotalSeconds, MyEngine.Core.Physics.AABB2D.FromViewMatrix(_currentViewMatrix, targetSize));
 
         RenderContext.Renderer2D.EndScene();
+        var ui = EnsureSceneUi();
+        var targetPixels = new UiVec2(_sceneTarget.Width, _sceneTarget.Height);
+        _uiView = _state.IsPlaying ? UiSceneView.Screen(targetPixels)
+            : UiSceneView.Scene(new(Math.Max(1, _projectSettings.WindowWidth), Math.Max(1, _projectSettings.WindowHeight)),
+                targetPixels, new(_editorCameraPosition.X, _editorCameraPosition.Y), _editorCameraZoom);
+        ui.Prepare(UiVec2.Zero, _uiView.LayoutPixels);
+        _uiViewRenderer.View = _uiView;
+        ui.Render(_uiViewRenderer);
     }
 
     private void BuildUI()
@@ -570,20 +758,36 @@ public class EditorApp : Game
         if (viewportResult.RequestedSceneSwitch != null)
             RequestLoadScene(viewportResult.RequestedSceneSwitch);
 
-        _cameraIcons.Draw(_state, _currentViewMatrix, viewportResult.ImageScreenMin, viewportResult.ImageScreenMax, viewportResult.DrawList,
-            new Vector2(_projectSettings.WindowWidth, _projectSettings.WindowHeight));
-        AudioIconRenderer.Draw(_state, _currentViewMatrix, viewportResult.ImageScreenMin, viewportResult.ImageScreenMax, viewportResult.DrawList);
-        ColliderGizmoRenderer.Draw(_state, _currentViewMatrix, _currentZoom, viewportResult.ImageScreenMin, viewportResult.ImageScreenMax, viewportResult.DrawList);
+        var ui = EnsureSceneUi();
+        var uiPixels = new UiVec2(_sceneTarget!.Width, _sceneTarget.Height);
+        ui.Prepare(UiVec2.Zero, _uiView.LayoutPixels);
+        bool editorInput = IsActive && !_isCompiling && !_isBuilding && _pendingDestructiveAction == null
+            && !ImGui.GetIO().WantTextInput
+            && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+        bool uiClaimed = _uiTools.Update(_state, ui, viewportResult, uiPixels, _uiView,
+            editorInput && !_gizmo.IsDragging && !ImGui.IsMouseDown(ImGuiMouseButton.Right) && ImGui.GetIO().MouseWheel == 0);
+        bool worldInput = editorInput && viewportResult.IsHovered && !uiClaimed;
+        if (!_state.IsPlaying)
+        {
+            _cameraIcons.Draw(_state, _currentViewMatrix, viewportResult.ImageScreenMin, viewportResult.ImageScreenMax, viewportResult.DrawList,
+                new Vector2(_projectSettings.WindowWidth, _projectSettings.WindowHeight), worldInput);
+            AudioIconRenderer.Draw(_state, _currentViewMatrix, viewportResult.ImageScreenMin, viewportResult.ImageScreenMax, viewportResult.DrawList, worldInput);
+            ColliderGizmoRenderer.Draw(_state, _currentViewMatrix, _currentZoom, viewportResult.ImageScreenMin, viewportResult.ImageScreenMax, viewportResult.DrawList);
+        }
         _gizmo.Update(_state, _currentViewMatrix, _currentZoom,
-            viewportResult.ImageScreenMin, viewportResult.IsHovered, viewportResult.DrawList);
+            viewportResult.ImageScreenMin, worldInput, viewportResult.DrawList);
         ViewportSelector.Update(_state, _currentViewMatrix, _currentZoom, viewportResult.ImageScreenMin, viewportResult.ImageScreenMax,
-            viewportResult.IsHovered, _gizmo.IsDragging);
+            worldInput, _gizmo.IsDragging);
         HandleViewportDrop(viewportResult);
 
         DrawMainMenuBar();
 
         DrawUnsavedChangesModal();
         DrawCompilingOverlay();
+        // Update uses the last completed layout, like the existing camera input path. A popup or text
+        // editor owns input until closed; no gameplay/UI click may pass through it.
+        _viewportInputAvailable = !_isCompiling && !_isBuilding && _pendingDestructiveAction == null && !ImGui.GetIO().WantTextInput
+            && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
     }
 
     /// <summary>Converts a texture/prefab/audio clip dropped on the Viewport (from within the app, e.g. the
@@ -745,7 +949,7 @@ public class EditorApp : Game
             if (ImGui.MenuItem("New Scene", string.Empty, false, editingAllowed))
                 RequestNewScene();
 
-            if (ImGui.MenuItem("Save Scene", string.Empty, false, editingAllowed && _state.CurrentScenePath != null))
+            if (ImGui.MenuItem("Save Scene", "Ctrl+S", false, editingAllowed && _state.CurrentScenePath != null))
                 SaveScene(_state.CurrentScenePath!);
 
             if (ImGui.MenuItem("Save Scene As...", string.Empty, false, editingAllowed))
@@ -799,6 +1003,7 @@ public class EditorApp : Game
 
         if (ImGui.BeginMenu("GameObject", editingAllowed))
         {
+            UiInspectorPanel.DrawCreateMenu(_state, _state.Selected);
             if (ImGui.MenuItem("Empty GameObject"))
                 AssetDropHandler.CreateEmptyGameObject(_state);
 
@@ -839,7 +1044,7 @@ public class EditorApp : Game
             _showBuildSettings = false;
         }
 
-        ImGui.SetNextWindowSize(new System.Numerics.Vector2(480f, 0f));
+        ImGui.SetNextWindowSize(new System.Numerics.Vector2(560f, 0f));
         if (!ImGui.BeginPopupModal("Build Settings", ImGuiWindowFlags.NoResize)) return;
 
         // ImGui.InputText needs a ref to a live string variable, and C# can't ref a property directly —
@@ -874,9 +1079,9 @@ public class EditorApp : Game
         if (ImGui.InputText("Icon Path (.ico)", ref iconPath, 260)) _projectSettings.IconPath = iconPath;
         ImGui.TextDisabled("Relative to the project folder. Leave empty to use MyEngine's default icon.");
 
-        string bootScene = _projectSettings.BootScenePath;
-        if (ImGui.InputText("Boot Scene", ref bootScene, 260)) _projectSettings.BootScenePath = bootScene;
-        ImGui.TextDisabled("Relative to Assets/, e.g. Scenes/Main.scene. Leave empty to use the last-opened scene.");
+        ImGui.Spacing();
+        // The scenes of the game (and, with none listed, the single Boot Scene field) — see BuildScenesUi.
+        BuildScenesUi.Draw(_projectSettings, _state);
 
         ImGui.Spacing();
         string company = _projectSettings.CompanyName;
@@ -1041,6 +1246,8 @@ public class EditorApp : Game
         SaveData.Save(); // closing the Editor mid-Play-Mode: write whatever the game had saved (never throws)
         Window.FileDrop -= OnFileDrop;
         _cameraIcons?.Dispose();
+        _sceneUi?.Dispose();
+        _uiRenderer?.Dispose();
         if (_logoTexture != null)
         {
             _imGui.UnbindTexture(_logoTextureId);

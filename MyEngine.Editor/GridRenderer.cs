@@ -41,10 +41,10 @@ public static class GridRenderer
 
         float thickness = 1f / safeZoom; // keep grid lines ~1px on screen regardless of zoom
 
-        var minorColor = new Color(255, 255, 255, 22);
-        var majorColor = new Color(255, 255, 255, 50);
-        var xAxisColor = new Color(220, 90, 90, 190);
-        var yAxisColor = new Color(100, 200, 110, 190);
+        var minorColor = Color.White * 0.075f;
+        var majorColor = Color.White * 0.16f;
+        var xAxisColor = new Color(220, 90, 90) * 0.55f;
+        var yAxisColor = new Color(100, 200, 110) * 0.55f;
 
         int startCol = (int)MathF.Floor(minX / spacing);
         int endCol = (int)MathF.Ceiling(maxX / spacing);
