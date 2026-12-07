@@ -11,7 +11,7 @@ The project focuses on providing essential game development features through a d
 
 ---
 
-## 🎯 Project Vision
+##  Project Vision
 
 The goal of PreyEngine is to simplify the process of developing 2D games.
 
@@ -29,7 +29,7 @@ PreyEngine is not intended to compete through feature quantity alone. Its primar
 
 ---
 
-## ⚙️ Core Technologies
+##  Core Technologies
 
 PreyEngine is developed using C# and .NET, alongside several established open-source technologies.
 
@@ -63,7 +63,7 @@ External frameworks provide important foundations, while PreyEngine integrates t
 
 ---
 
-## 🛠️ Main Features
+##  Main Features
 
 PreyEngine is actively evolving, with development focused on the following areas:
 
@@ -101,7 +101,7 @@ PreyEngine is actively evolving, with development focused on the following areas
 
 ---
 
-## 🧩 Third-Party Software & Licenses
+##  Third-Party Software & Licenses
 
 PreyEngine uses several third-party open-source projects and libraries.
 
@@ -122,9 +122,9 @@ MonoGame contains certain components with separate licensing terms, and its own 
 
 ---
 
-## 👨‍💻 Development
+##  Development
 
-PreyEngine is an independent project created and developed by **Arin**.
+PreyEngine is an independent project created and developed by **Arian shahmohammadi**.
 
 The project is developed with a long-term vision of building a lightweight and capable 2D game development ecosystem.
 
