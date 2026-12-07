@@ -1,5 +1,15 @@
-bin/
-obj/
+# Build output
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio
 .vs/
 *.user
+*.suo
+
+# IDE
 .idea/
+
+# Temporary files
+*.tmp
+*.log
