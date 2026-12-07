@@ -1,109 +1,158 @@
-# PreyEngine Source (Community Edition)
+# PreyEngine
+### A Lightweight 2D Game Development Engine
 
-**Version: LTS 1.4 Eclipse**
+**PreyEngine** is an independent 2D game engine designed to make game development more accessible, lightweight, and efficient.
 
-**PreyEngine** is a custom 2D game engine built with **MonoGame** + **ImGui.NET**, engineered around a decoupled C# architecture and an intuitive development workflow.  
-Created and maintained by **Arian Shahmohammadi**, founder of **Easyprey Studio**.
+Built with C# and .NET, PreyEngine aims to provide developers with an integrated environment for creating 2D games without relying on unnecessarily heavy tools, complicated workflows, or large development infrastructures.
 
-This repository is the official **Community / Source** release channel for PreyEngine. It is published under the MIT License with a mandatory attribution requirement.
+The project focuses on providing essential game development features through a dedicated editor, scripting environment, scene management, rendering systems, and an integrated build pipeline.
 
----
-
-## What's New in LTS 1.4 Eclipse
-
-### ⚡ Massive Runtime & Physics Overhaul (Zero Breaking Changes)
-- **Data-Oriented Physics Engine**: Transitioned core broadphase and collision detection routines away from an unoptimized $O(n^2)$ bottleneck to a high-performance **Data-Oriented design**. Drastically minimizes runtime GC allocations and accelerates collision queries.
-- **Optimized Physics Serialization**: Runtime serialization and deserialization of physics components and colliders have been redesigned for minimal overhead during scene transitions.
-- **Zero API Breaking Changes**: Despite deep under-the-hood refactoring of the physics, runtime loop, and 2D rendering pipeline, all public game scripting and engine APIs remain 100% backward-compatible.
-- **Heavy Scene Loading Optimization**: Scene deserialization and asset streaming pipelines have been completely overhauled to handle heavy, asset-dense projects with significantly reduced load times and memory footprint.
-
-### 🎮 Scripting Lifecycle & IDE Integration
-- **Strict Execution Order Guarantees**: Refactored scripting lifecycle scheduler to strictly enforce that all `Awake()` calls across all game objects and scenes execute before any `Start()` callbacks are triggered.
-- **First-Class IDE Autocomplete**: Automatic generation of `GameScripts.csproj` and `.sln` metadata, enabling seamless IntelliSense, code completion, and real-time error checking in Visual Studio and VS Code without modifying the engine's internal Roslyn compiler.
-
-### 🎬 Animation & Audio Subsystem Bug Fixes
-- **Animation Loop & Clipping Fixes**: Resolved two critical engine bugs affecting sprite frame sequences: fixed a clipping boundary calculation issue and eliminated the desynchronization bug during animation loop cycles.
-- **Audio Improvements & WAV Support**: Fixed three critical audio management bugs and introduced native support for `.wav` audio playback with stable resource lifecycle handling.
-
-### 🎨 Sleek Redesigned Launcher & Editor Polish
-- **Completely Redesigned Launcher**: Modern, minimal, and responsive workspace hub rebuilt with Avalonia UI for effortless project management and engine version switching.
-- **Optimized Viewport & Tooling Icons**: Viewport toolbar controls and utility icons now utilize an optimized SVG-based rendering pipeline with crisp rendering and lower draw overhead.
-- **Typography & Localization**: Integrated the official **Vazirmatn** font alongside modern Latin typography, offering crisp UI rendering and native Persian text support in the editor.
-
-### 📦 Standalone Production Pipeline
-- **Game Packaging & Splash Screen**: Built-in, togglable PreyEngine splash sequence for standalone games, automated win-x64 compilation, auto-generated `.zip` archive creation, and structured **Build Reports**.
-- **Diagnostics & State**: Built-in runtime `Crash Logger` and lightweight `Save / Load` state management.
+> Build games. Keep things simple. Focus on creativity.
 
 ---
 
-## Core Architecture
+## 🎯 Project Vision
 
-- **Prey.Core (`MyEngine.Core`)**: Lightweight ECS (`GameObject`, `Component`, `Transform`), Data-Oriented 2D physics, Input handling, Scene/Prefab hierarchy, and audio/animation systems.
-- **Prey.Editor (`MyEngine.Editor`)**: Integrated ImGui development environment (Hierarchy, Inspector, Viewport, Play Mode, Content Browser, Console, Build Settings).
-- **Prey.Runtime (`MyEngine.Runtime`)**: Pure standalone player. Strictly depends on Core — completely free of editor assemblies in release binaries.
-- **Prey.Launcher (`MyEngine.Launcher`)**: Sleek Avalonia-powered modern hub for managing projects and engine templates.
+The goal of PreyEngine is to simplify the process of developing 2D games.
 
-> **Note on Namespaces:** Internal codebase namespaces use the historic root `MyEngine`, while the official product name is **PreyEngine**.
+Many existing game development solutions come with extensive toolchains, complex workflows, and requirements that may be unnecessary for smaller projects or independent developers.
 
----
+PreyEngine follows a different approach:
 
-## Project Structure
-PreyEngine-Source/
+- **Lightweight Development:** Keeping the development environment as simple and efficient as possible.
+- **2D-Focused Workflow:** Concentrating on the tools and systems needed to create 2D games.
+- **Integrated Environment:** Bringing scene editing, scripting, asset management, and game building together.
+- **Developer Accessibility:** Making game development more approachable without sacrificing essential functionality.
+- **Continuous Improvement:** Building a flexible foundation that can grow through future updates.
 
-├── src/
-
-│ ├── MyEngine.Core/ # Core ECS, Data-Oriented Physics, Rendering Abstraction, Audio, Animation
-
-│ ├── MyEngine.Editor/ # ImGui.NET Editor, Gizmos & Build Pipeline
-
-│ ├── MyEngine.EditorFramework/ # Editor abstractions and UI helpers
-
-│ ├── MyEngine.Runtime/ # Standalone Game Player
-
-│ └── MyEngine.Launcher/ # Modern Avalonia-based Launcher
-
-├── MyEngine.sln
-
-├── LICENSE # MIT + Attribution
-
-└── README.md
+PreyEngine is not intended to compete through feature quantity alone. Its primary objective is to provide a practical and focused environment for 2D game development.
 
 ---
 
-## Requirements
+## ⚙️ Core Technologies
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download) or newer
-- Windows 10/11 (win-x64 target for standalone player)
+PreyEngine is developed using C# and .NET, alongside several established open-source technologies.
+
+The engine combines these technologies with its own architecture, editor systems, and development tools.
+
+| Technology | Purpose |
+| :--- | :--- |
+| C# / .NET | Core development language and runtime |
+| MonoGame | Game framework and rendering foundation |
+| Avalonia UI | Desktop user interface framework |
+| Dear ImGui | Editor and development tooling UI |
+| Vazirmatn | Persian typography and font support |
+
+### Engine Architecture
+
+PreyEngine is more than a collection of external libraries.
+
+It provides its own game development architecture and systems, including:
+
+- GameObject and Component architecture.
+- Scene management and serialization.
+- C# scripting and script execution.
+- Transform and object management.
+- Rendering abstraction and rendering systems.
+- Camera and viewport management.
+- Prefab management.
+- Editor and runtime environments.
+- Game building and export pipeline.
+
+External frameworks provide important foundations, while PreyEngine integrates them into a unified game development environment.
 
 ---
 
-## Getting Started
+## 🛠️ Main Features
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/StudioPrey/PreyEngine-Source.git
-cd PreyEngine-Source
- Restore and Build
-bash
-dotnet restore
-dotnet build --configuration Release
-3. Run the Tools
-bash
-# Launch the redesigned modern Launcher
-dotnet run --project src/MyEngine.Launcher
+PreyEngine is actively evolving, with development focused on the following areas:
 
-# Or run the Editor directly
-dotnet run --project src/MyEngine.Editor
-4. Exporting Your Game
-Open your project in the Editor → Navigate to File > Build Settings… → Configure target options → Click Build.
+### Editor Environment
+- Integrated scene editor.
+- Viewport and camera controls.
+- GameObject and Component management.
+- Toolbar and development tools.
+- Canvas and UI editing capabilities.
 
-The standalone game package will be generated inside the project’s Builds/ folder.
+### C# Scripting
+- Integrated C# scripting workflow.
+- Script execution within the game runtime.
+- Script interaction with game objects and components.
+- Development and debugging support.
 
-License & Attribution
-PreyEngine is open-source under the MIT License with a Mandatory Attribution Clause.
+### Scene & Asset Management
+- Scene creation and management.
+- Object serialization.
+- Prefab support.
+- Multi-scene project workflows.
 
-You are free to use, modify, and distribute the engine for personal and commercial projects, provided that:
+### Game Runtime & Building
+- Independent game runtime.
+- Multi-Scene Build support.
+- Game export and packaging.
+- Build output protection and reliability.
+- Runtime performance improvements.
 
-The original copyright notice is retained.
-Prominent attribution is given to PreyEngine by Arian Shahmohammadi (Easyprey Studio) in documentation, credit screens, or README files of any published application.
-See the LICENSE file for the full legal text.
+### User Interface
+- Canvas editing.
+- In-game UI support.
+- UI interaction and positioning.
+- Camera synchronization between editor and game views.
+
+---
+
+## 🧩 Third-Party Software & Licenses
+
+PreyEngine uses several third-party open-source projects and libraries.
+
+We appreciate the work of their original developers and contributors.
+
+The following projects are used within PreyEngine:
+
+| Project | License | Official Repository |
+| :--- | :--- | :--- |
+| [Avalonia UI](https://github.com/AvaloniaUI/Avalonia) | MIT License | [GitHub](https://github.com/AvaloniaUI/Avalonia) |
+| [MonoGame](https://github.com/MonoGame/MonoGame) | Microsoft Public License (MS-PL) | [GitHub](https://github.com/MonoGame/MonoGame) |
+| [Dear ImGui](https://github.com/ocornut/imgui) | MIT License | [GitHub](https://github.com/ocornut/imgui) |
+| [Vazirmatn](https://github.com/rastikerdar/vazirmatn) | SIL Open Font License 1.1 | [GitHub](https://github.com/rastikerdar/vazirmatn) |
+
+Each third-party component remains subject to its respective license and copyright notices.
+
+MonoGame contains certain components with separate licensing terms, and its own third-party dependencies may have additional licenses. Please refer to the original repositories and license files for complete information.
+
+---
+
+## 👨‍💻 Development
+
+PreyEngine is an independent project created and developed by **Arin**.
+
+The project is developed with a long-term vision of building a lightweight and capable 2D game development ecosystem.
+
+Development is focused on improving the engine's architecture, expanding its capabilities, fixing existing issues, and making the overall development experience more reliable.
+
+PreyEngine follows an ongoing development process, with stability and feature improvements introduced through its release cycles.
+
+---
+
+## 📜 Licensing
+
+The original PreyEngine source code is distributed under the **MIT License**.
+
+Third-party software included in or used by the project remains subject to its respective license.
+
+Please refer to the individual license files for additional details.
+
+---
+
+## 🌐 Links
+
+- **Official Website:** https://easyprey.ir
+- **Source Code:** https://github.com/StudioPrey/PreyEngine-Source
+
+---
+
+<p align="center">
+  <strong>PreyEngine</strong>
+  <br>
+  This is just the beginning of the story.
+</p>
