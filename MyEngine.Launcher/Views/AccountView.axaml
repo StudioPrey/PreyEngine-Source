@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MyEngine.Launcher.Views.AccountView">
+  <Grid>
+    <Button x:Name="AvatarButton" Theme="{StaticResource QuietButton}" Click="OpenAccount"
+            Width="44" Height="44" Padding="3" CornerRadius="22" AutomationProperties.Name="Account"
+            ToolTip.Tip="Account">
+      <Border Width="36" Height="36" Background="{DynamicResource PreySurface}"
+              BorderBrush="{DynamicResource PreyLineStrong}" BorderThickness="1" CornerRadius="18">
+        <Grid>
+          <Path x:Name="Guest" Stroke="{DynamicResource PreyText}" StrokeThickness="1.6"
+                Width="22" Height="22" Data="M 15,7 A 4,4 0 1 1 7,7 A 4,4 0 1 1 15,7 M 3,20 C 3,11 19,11 19,20"/>
+          <TextBlock x:Name="Initial" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
+          <Ellipse x:Name="Photo" />
+        </Grid>
+      </Border>
+    </Button>
+    <Popup x:Name="Card" Placement="Right" IsLightDismissEnabled="True" VerticalOffset="-206" HorizontalOffset="8">
+      <Border Background="{DynamicResource PreySurface}" CornerRadius="16" BorderThickness="1"
+              BorderBrush="{DynamicResource PreyLineStrong}" Width="294" Padding="20">
+        <StackPanel Spacing="14">
+          <TextBlock x:Name="TitleText" Text="EasyPrey account" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <Border Height="1" Background="{DynamicResource PreyLine}"/>
+          <StackPanel x:Name="Details" Spacing="10" IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="caption" Text="Membership"/>
+              <TextBlock Grid.Column="1" x:Name="Duration"/>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="caption" Text="License"/>
+              <TextBlock Grid.Column="1" x:Name="License" FontWeight="SemiBold"/>
+            </Grid>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="caption" Text="Launcher version"/>
+            <TextBlock Grid.Column="1" x:Name="VersionText"/>
+          </Grid>
+          <TextBlock x:Name="StatusText" TextWrapping="Wrap" IsVisible="False" FontSize="13"/>
+          <SelectableTextBlock x:Name="PairCode" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center" IsVisible="False"/>
+          <Button x:Name="ActionButton" Theme="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" Click="Act" Content="Sign in with EasyPrey"/>
+        </StackPanel>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>
