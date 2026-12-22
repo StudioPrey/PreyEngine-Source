@@ -126,7 +126,7 @@ MonoGame contains certain components with separate licensing terms, and its own 
 
 PreyEngine is an independent project created and developed by **Arian shahmohammadi**.
 
-The AI only used TO: bug fix, creating Ducuments , Assistant in development.
+The AI only used TO: bug fix, creating Documents , Assistant in development.
 
 The project is developed with a long-term vision of building a lightweight and capable 2D game development ecosystem.
 
