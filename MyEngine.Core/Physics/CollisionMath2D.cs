@@ -22,19 +22,19 @@ internal readonly struct BoxShape2D
         AxisY = Vec2.Rotate(Vector2.UnitY, rotation);
     }
 
-    /// <summary>The 4 corners in a fixed winding order that GetEdgeNormal's mapping depends on:
+    /// <summary>One of the 4 corners, in the fixed winding order GetEdgeNormal's mapping depends on:
     /// 0 = Center - ex - ey, 1 = Center + ex - ey, 2 = Center + ex + ey, 3 = Center - ex + ey
-    /// (where ex = AxisX * HalfExtents.X, ey = AxisY * HalfExtents.Y).</summary>
-    public Vector2[] GetCorners()
+    /// (where ex = AxisX * HalfExtents.X, ey = AxisY * HalfExtents.Y). One at a time, so no array is allocated.</summary>
+    public Vector2 GetCorner(int index)
     {
         var ex = AxisX * HalfExtents.X;
         var ey = AxisY * HalfExtents.Y;
-        return new[]
+        return index switch
         {
-            Center - ex - ey,
-            Center + ex - ey,
-            Center + ex + ey,
-            Center - ex + ey,
+            0 => Center - ex - ey,
+            1 => Center + ex - ey,
+            2 => Center + ex + ey,
+            _ => Center - ex + ey,
         };
     }
 
@@ -53,13 +53,13 @@ internal readonly struct BoxShape2D
 
     public AABB2D ToAABB()
     {
-        var corners = GetCorners();
-        var min = corners[0];
-        var max = corners[0];
+        var min = GetCorner(0);
+        var max = min;
         for (int i = 1; i < 4; i++)
         {
-            min = Vector2.Min(min, corners[i]);
-            max = Vector2.Max(max, corners[i]);
+            var corner = GetCorner(i);
+            min = Vector2.Min(min, corner);
+            max = Vector2.Max(max, corner);
         }
         return new AABB2D(min, max);
     }
@@ -67,7 +67,7 @@ internal readonly struct BoxShape2D
 
 /// <summary>Up to two world-space contact points between a pair of shapes, plus the separating normal
 /// (always pointing from the first shape passed to the collision function toward the second).</summary>
-internal sealed class ContactManifold
+internal struct ContactManifold
 {
     public Vector2 Normal { get; }
     public int ContactCount { get; private set; }
@@ -88,7 +88,7 @@ internal sealed class ContactManifold
 
     /// <summary>Same contacts, with the normal reversed — for when a caller computed A-vs-B but needs the
     /// manifold expressed as B-vs-A.</summary>
-    public ContactManifold Flipped()
+    public readonly ContactManifold Flipped()
     {
         var flipped = new ContactManifold(-Normal);
         if (ContactCount > 0) flipped.AddContact(ContactPoint0, Penetration0);
@@ -97,14 +97,14 @@ internal sealed class ContactManifold
     }
 
     /// <summary>The average of all contact points — used for the single ContactPoint exposed on Collision2D.</summary>
-    public Vector2 AveragePoint() => ContactCount switch
+    public readonly Vector2 AveragePoint() => ContactCount switch
     {
         0 => Vector2.Zero,
         1 => ContactPoint0,
         _ => (ContactPoint0 + ContactPoint1) * 0.5f,
     };
 
-    public float MaxPenetration() => ContactCount switch
+    public readonly float MaxPenetration() => ContactCount switch
     {
         0 => 0f,
         1 => Penetration0,
@@ -218,13 +218,11 @@ internal static class CollisionMath2D
         }
 
         Vector2 referenceNormal = reference.GetEdgeNormal(referenceEdge);
-        Vector2[] referenceCorners = reference.GetCorners();
-        Vector2 refV0 = referenceCorners[referenceEdge];
-        Vector2 refV1 = referenceCorners[(referenceEdge + 1) % 4];
+        Vector2 refV0 = reference.GetCorner(referenceEdge);
+        Vector2 refV1 = reference.GetCorner((referenceEdge + 1) % 4);
 
         // Incident edge = the incident box's edge whose outward normal is most anti-parallel to the
         // reference normal — the face most directly "facing into" the reference box.
-        Vector2[] incidentCorners = incident.GetCorners();
         int incidentEdge = 0;
         float lowestDot = float.MaxValue;
         for (int i = 0; i < 4; i++)
@@ -232,8 +230,8 @@ internal static class CollisionMath2D
             float dot = Vector2.Dot(incident.GetEdgeNormal(i), referenceNormal);
             if (dot < lowestDot) { lowestDot = dot; incidentEdge = i; }
         }
-        Vector2 incV0 = incidentCorners[incidentEdge];
-        Vector2 incV1 = incidentCorners[(incidentEdge + 1) % 4];
+        Vector2 incV0 = incident.GetCorner(incidentEdge);
+        Vector2 incV1 = incident.GetCorner((incidentEdge + 1) % 4);
 
         // Clip the incident edge against the reference face's two side planes.
         Vector2 tangent = Vector2.Normalize(refV1 - refV0);
@@ -260,7 +258,7 @@ internal static class CollisionMath2D
 
     /// <summary>Tests <paramref name="reference"/>'s two face axes as candidate separating axes against
     /// <paramref name="other"/>. Returns false the moment either axis fully separates the boxes (no
-    /// collision possible). Otherwise returns the edge index (into reference.GetCorners()) of the
+    /// collision possible). Otherwise returns the edge index (for reference.GetCorner) of the
     /// least-penetrating face and how much overlap remains along it, so the caller can compare against
     /// the other box's own two axes to decide which box actually contributes the reference face.</summary>
     private static bool TryFindLeastPenetratingAxis(BoxShape2D reference, BoxShape2D other, out int edgeIndex, out float overlap)

@@ -415,8 +415,7 @@ public sealed class ManagedPhysicsBackend2D : IPhysicsBackend2D
             var bodyA = _bodyOf[i];
             var bodyB = _bodyOf[j];
 
-            var manifold = Collide(colliderA, colliderB);
-            if (manifold == null) continue;
+            if (Collide(colliderA, colliderB) is not { } manifold) continue;
 
             if (colliderA.IsTrigger || colliderB.IsTrigger)
             {
@@ -623,12 +622,14 @@ public sealed class ManagedPhysicsBackend2D : IPhysicsBackend2D
         return RelativeVelocityAt(bodyA, bodyB, rA, rB);
     }
 
-    public IReadOnlyList<PhysicsEvent2D> ConsumeEvents()
+    public int PendingEventCount => _pendingEvents.Count;
+
+    public int DrainEvents(PhysicsEvent2D[] destination)
     {
-        if (_pendingEvents.Count == 0) return Array.Empty<PhysicsEvent2D>();
-        var result = _pendingEvents.ToArray();
+        int count = _pendingEvents.Count;
+        _pendingEvents.CopyTo(destination, 0);
         _pendingEvents.Clear();
-        return result;
+        return count;
     }
 
     // ---------------------------------------------------------------- queries

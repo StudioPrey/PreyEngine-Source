@@ -9,7 +9,7 @@ namespace MyEngine.Core.Physics;
 /// a full per-manifold contact array, which is plenty for the gameplay code these callbacks are typically
 /// used for (impact sounds/particles, damage, knockback).
 /// </summary>
-public sealed class Collision2D
+public readonly struct Collision2D
 {
     /// <summary>The other object's collider.</summary>
     public Collider2D Collider { get; }
