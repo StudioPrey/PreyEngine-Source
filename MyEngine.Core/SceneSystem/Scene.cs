@@ -32,6 +32,7 @@ public sealed class Scene
     public Scene(string name = "Untitled Scene")
     {
         Name = name;
+        Physics.BeforeFixedStep = RunScriptFixedUpdate; // one delegate for the scene's lifetime
     }
 
     public GameObject CreateGameObject(string name = "GameObject")
@@ -120,17 +121,21 @@ public sealed class Scene
     /// <summary>Only root objects (no parent) — useful for hierarchy panels.</summary>
     public IEnumerable<GameObject> RootObjects => _gameObjects.Where(g => g.Parent == null);
 
-    public void Update(GameTime gameTime)
+    public void Update(float deltaTime)
     {
         // Guarantees every script active in the scene has had Awake called before any of them have Start
         // called — see RunAwakeStartSweep. Runs before physics/the update loop so Awake/Start can safely
         // set up state (initial velocity, event subscriptions) this same frame's Step/Update will use.
+        GatherScripts();
         RunAwakeStartSweep();
 
+        RunScriptEnabledStateSweep();
+
+        // Scripts' FixedUpdate runs inside Step, once before every fixed physics step (zero or more per frame).
         // Physics steps first so scripts' Update sees this frame's already-resolved positions/collisions —
         // the same ordering Unity uses (FixedUpdate before Update) and Godot uses (_physics_process
         // interleaved ahead of _process within a frame).
-        Physics.Step((float)gameTime.ElapsedGameTime.TotalSeconds);
+        Physics.Step(deltaTime);
 
         // A snapshot, so components can safely add/destroy objects mid-update (an object created this frame
         // isn't updated until the next; one destroyed this frame that's already in the snapshot is still visited,
@@ -139,8 +144,10 @@ public sealed class Scene
         // after frame instead of allocating a fresh array of every object in the scene, sixty times a second.
         int count = TakeSnapshot();
         for (int i = 0; i < count; i++)
-            _snapshot[i].UpdateAll(gameTime);
+            _snapshot[i].UpdateAll(deltaTime);
         ClearSnapshot(count);
+
+        RunScriptLateUpdate(deltaTime);
     }
 
     /// <summary>Copies the current object list into the reusable <see cref="_snapshot"/> buffer (growing it
@@ -158,36 +165,36 @@ public sealed class Scene
     /// GameObjects (and everything they reference) alive.</summary>
     private void ClearSnapshot(int count) => Array.Clear(_snapshot, 0, count);
 
-    /// <summary>Scripts that still owe an Awake/Start call, gathered fresh by RunAwakeStartSweep each frame.
-    /// Kept as a field only so the list's storage is reused; it is always empty between sweeps.</summary>
+    // Rebuilt every frame and reused, so steady-state frames allocate nothing. A script created mid-frame is not
+    // in _scripts until the next frame, which changes nothing: it cannot run before its Start anyway.
+    private readonly List<Script> _scripts = new();
     private readonly List<Script> _pendingScripts = new();
 
-    private void RunAwakeStartSweep()
+    private void GatherScripts()
     {
-        // Two phases, exactly as before: EVERY pending script's Awake runs before ANY script's Start (the
-        // cross-script ordering guarantee — see Script's doc comment). The difference is only that the
-        // gathering pass no longer builds LINQ pipelines and arrays over the whole scene every frame: in
-        // steady state nothing is pending, and finding that out is now one allocation-free scan.
-        //
-        // Scripts that have already started are skipped up front — both RunAwakeIfNeeded and
-        // RunStartIfNeeded are no-ops for them, so leaving them out changes nothing but the work done.
+        _scripts.Clear();
         int count = TakeSnapshot();
         for (int i = 0; i < count; i++)
         {
             var go = _snapshot[i];
-            if (!go.ActiveInHierarchy) continue;
-
+            bool objectActive = go.ActiveInHierarchy;
             var components = go.Components;
             for (int c = 0; c < components.Count; c++)
-                if (components[c] is Script { Enabled: true, NeedsLifecycleSweep: true } script)
-                    _pendingScripts.Add(script);
+            {
+                if (components[c] is not Script script) continue;
+                _scripts.Add(script);
+                if (objectActive && script.Enabled && script.NeedsLifecycleSweep) _pendingScripts.Add(script);
+            }
         }
         ClearSnapshot(count);
+    }
 
+    private void RunAwakeStartSweep()
+    {
         if (_pendingScripts.Count == 0) return;
 
-        // Snapshot the pending list itself too: an Awake/Start can add scripts to the scene, and those (like
-        // before) wait for the next frame's sweep rather than joining this one mid-iteration.
+        // EVERY pending Awake runs before ANY Start. Copied, because Awake/Start can add scripts, and those
+        // wait for the next frame. This allocates only on frames where something new appears.
         var pending = _pendingScripts.ToArray();
         _pendingScripts.Clear();
 
@@ -195,27 +202,82 @@ public sealed class Scene
         foreach (var script in pending) script.RunStartIfNeeded();
     }
 
+    private void RunScriptEnabledStateSweep()
+    {
+        for (int i = 0; i < _scripts.Count; i++)
+        {
+            var script = _scripts[i];
+            if (!script.IsDestroyed && !script.NeedsLifecycleSweep) script.RunEnabledStateIfNeeded();
+        }
+    }
+
+    private void RunScriptFixedUpdate(float fixedDeltaTime)
+    {
+        for (int i = 0; i < _scripts.Count; i++)
+            _scripts[i].RunFixedUpdate(fixedDeltaTime);
+    }
+
+    private void RunScriptLateUpdate(float deltaTime)
+    {
+        for (int i = 0; i < _scripts.Count; i++)
+            _scripts[i].RunLateUpdate(deltaTime);
+    }
+
+    /// <summary>Raised when user script code throws. The script is already disabled. With no subscriber the
+    /// error is written to standard error, so it is never silently lost.</summary>
+    public event Action<ScriptError>? ScriptFaulted;
+
+    internal void ReportScriptError(ScriptError error)
+    {
+        if (ScriptFaulted != null) ScriptFaulted(error);
+        else Console.Error.WriteLine(error.ToString());
+    }
+
     /// <summary>Draws every GameObject once, in the order the scene lists them — the caller (EditorApp or
     /// RuntimeGame) has already opened the renderer's batch with the right view matrix; per-sprite depth
     /// ordering comes from SpriteRenderer.SortingOrder (encoded as layerDepth), not from this call order.</summary>
-    public void Draw(GameTime gameTime) => Draw(gameTime, null);
+    public void Draw(float deltaTime) => Draw(deltaTime, null);
 
     /// <summary>Draws through the unchanged component loop, rejecting only sprites outside the supplied
     /// world bounds. Null preserves the legacy path. Each call refreshes visibility for its own camera.</summary>
-    public void Draw(GameTime gameTime, AABB2D? visibleWorldBounds)
+    public void Draw(float deltaTime, AABB2D? visibleWorldBounds)
     {
-        SpriteVisibility.Refresh(visibleWorldBounds);
         int count = TakeSnapshot();
         try
         {
+            // Bodies are moved to their in-between pose for drawing only; the finally puts them back.
+            Physics.ApplyRenderPoses();
+            SpriteVisibility.Refresh(visibleWorldBounds);
             for (int i = 0; i < count; i++)
-                _snapshot[i].DrawAll(gameTime);
+                _snapshot[i].DrawAll(deltaTime);
         }
         finally
         {
             ClearSnapshot(count);
             SpriteVisibility.EndDraw();
+            Physics.RestoreSimulationPoses();
         }
+    }
+
+    // ---------------------------------------------------------------- MonoGame-GameTime compatibility
+    // Code that still holds a GameTime (older tests, hand-written hosts) keeps compiling through these thin
+    // forwards. The engine's own hosts call the float overloads above. These are the only members of Scene
+    // that mention MonoGame and go away together with the rest of Core's MonoGame references.
+
+    public void Update(GameTime gameTime) => Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+    public void Draw(GameTime gameTime) => Draw((float)gameTime.ElapsedGameTime.TotalSeconds, null);
+    public void Draw(GameTime gameTime, AABB2D? visibleWorldBounds) => Draw((float)gameTime.ElapsedGameTime.TotalSeconds, visibleWorldBounds);
+
+    /// <summary>Takes this scene out of play for good, the way leaving a level should: every GameObject is
+    /// destroyed through <see cref="Destroy"/> (so scripts receive OnDisable/OnDestroy and colliders leave the
+    /// physics world), then <see cref="Teardown"/> silences audio and flushes the last physics events. Used by
+    /// the hosts when SceneManager switches to another scene. Not needed for Play Mode simply ending — see
+    /// Teardown.</summary>
+    public void Unload()
+    {
+        foreach (var root in RootObjects.ToArray())
+            Destroy(root);
+        Teardown();
     }
 
     public GameObject? Find(string name) => _gameObjects.FirstOrDefault(g => g.Name == name);
