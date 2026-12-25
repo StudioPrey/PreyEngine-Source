@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using MyEngine.Core.ECS;
+using MyEngine.Core.Physics;
 using MyEngine.Core.SceneSystem;
 
 namespace MyEngine.Core.Components;
@@ -18,9 +19,23 @@ public sealed class Camera2D : Component
             if (!go.ActiveInHierarchy) continue;
             foreach (var component in go.Components)
                 if (component is Camera2D { Enabled: true, IsActive: true } camera)
-                    return (camera.GetViewMatrix(viewportSize), camera.Zoom, camera.BackgroundColor);
+                    return camera.ResolveInterpolated(scene, viewportSize);
         }
         return (Matrix.CreateTranslation(viewportSize.X * 0.5f, viewportSize.Y * 0.5f, 0f), 1f, new Color(30, 30, 35));
+    }
+
+    // A camera parented under an interpolating body must be read at the same pose the sprites are drawn at.
+    private (Matrix View, float Zoom, Color Background) ResolveInterpolated(Scene scene, Vector2 viewportSize)
+    {
+        scene.Physics.ApplyRenderPoses();
+        try
+        {
+            return (GetViewMatrix(viewportSize), Zoom, BackgroundColor);
+        }
+        finally
+        {
+            scene.Physics.RestoreSimulationPoses();
+        }
     }
 
     public float Zoom { get; set; } = 1f;
@@ -40,10 +55,16 @@ public sealed class Camera2D : Component
     {
         if (FollowTarget == null) return;
 
-        var desired = FollowTarget.Transform.Position + FollowOffset;
-        var current = Transform.Position;
-        var t = MathHelper.Clamp(FollowSmoothing, 0f, 1f);
-        Transform.Position = Vector2.Lerp(current, desired, t);
+        // Follow where the target will be drawn, not where physics last left it, or it jitters against the camera.
+        var target = FollowTarget.Transform.Position;
+        var body = FollowTarget.GetComponent<Rigidbody2D>();
+        if (body != null && Owner.Scene != null && Owner.Scene.Physics.TryGetRenderPose(body, out var drawn, out _))
+            target = drawn;
+
+        // FollowSmoothing is defined per 1/60 s; rescaling by deltaTime makes the follow frame-rate independent.
+        float perStep = MathHelper.Clamp(FollowSmoothing, 0f, 1f);
+        float t = 1f - MathF.Pow(1f - perStep, deltaTime * 60f);
+        Transform.Position = Vector2.Lerp(Transform.Position, target + FollowOffset, t);
     }
 
     public Matrix GetViewMatrix(Vector2 viewportSize)
