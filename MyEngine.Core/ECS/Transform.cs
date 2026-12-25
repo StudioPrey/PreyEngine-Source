@@ -61,6 +61,24 @@ public sealed class Transform : Component
     private readonly List<Transform> _children = new();
     public IReadOnlyList<Transform> Children => _children;
 
+    public int GetSiblingIndex() => Parent?._children.IndexOf(this) ?? 0;
+
+    public void SetSiblingIndex(int index)
+    {
+        if (Parent == null) return;
+        var siblings = Parent._children;
+        int previous = siblings.IndexOf(this);
+        index = Math.Clamp(index, 0, siblings.Count - 1);
+        if (previous == index) return;
+        siblings.RemoveAt(previous);
+        siblings.Insert(index, this);
+    }
+
+    // A parent scaled to zero on an axis has no inverse there, so that axis keeps its current local value.
+    private static Vector2 DivideOrKeep(Vector2 value, Vector2 divisor, Vector2 fallback) => new(
+        divisor.X != 0f ? value.X / divisor.X : fallback.X,
+        divisor.Y != 0f ? value.Y / divisor.Y : fallback.Y);
+
     /// <summary>Reparents this Transform. No-op if <paramref name="newParent"/> is this Transform itself,
     /// or any descendant of it (found by walking up from newParent through its own Parent chain looking
     /// for `this`) — either case would create a cycle in the parent chain (A parent of B parent of A),
@@ -74,17 +92,19 @@ public sealed class Transform : Component
 
         Vector2 worldPos = Position;
         float worldRot = Rotation;
+        Vector2 worldScale = Scale;
 
         Parent?._children.Remove(this);
         Parent = newParent;
         Parent?._children.Add(this);
         MarkWorldDirty(); // this whole subtree's world matrices now hang off a different parent
 
-        if (keepWorldPosition && Parent != null)
-        {
-            Position = worldPos;
-            Rotation = worldRot;
-        }
+        if (!keepWorldPosition) return;
+
+        // Also when unparenting: the local values then ARE the world values.
+        LocalScale = Parent == null ? worldScale : DivideOrKeep(worldScale, Parent.Scale, LocalScale);
+        Position = worldPos;
+        Rotation = worldRot;
     }
 
     /// <summary>True if this Transform is <paramref name="candidate"/>, or is found anywhere along
