@@ -94,6 +94,7 @@ public sealed class Rigidbody2DData : ComponentData
     public BodyType2D BodyType { get; set; } = BodyType2D.Dynamic;
     public float Mass { get; set; } = 1f;
     public float GravityScale { get; set; } = 1f;
+    public bool Interpolate { get; set; } = true;
     public float LinearDamping { get; set; }
     public float AngularDamping { get; set; } = 0.05f;
     public bool FreezeRotation { get; set; }
@@ -301,6 +302,7 @@ public static class SceneSerializer
                     BodyType = rb.BodyType,
                     Mass = rb.Mass,
                     GravityScale = rb.GravityScale,
+                    Interpolate = rb.Interpolate,
                     LinearDamping = rb.LinearDamping,
                     AngularDamping = rb.AngularDamping,
                     FreezeRotation = rb.FreezeRotation,
@@ -408,6 +410,7 @@ public static class SceneSerializer
                 rigidbody.BodyType = rbData.BodyType;
                 rigidbody.Mass = rbData.Mass;
                 rigidbody.GravityScale = rbData.GravityScale;
+                rigidbody.Interpolate = rbData.Interpolate;
                 rigidbody.LinearDamping = rbData.LinearDamping;
                 rigidbody.AngularDamping = rbData.AngularDamping;
                 rigidbody.FreezeRotation = rbData.FreezeRotation;

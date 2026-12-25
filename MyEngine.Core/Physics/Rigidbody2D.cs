@@ -41,6 +41,20 @@ public sealed class Rigidbody2D : Component
     /// <summary>Angular velocity in radians/second.</summary>
     public float AngularVelocity { get; set; }
 
+    /// <summary>Draw this body between its last two physics states, so motion stays smooth when the display rate
+    /// differs from the fixed step. Visual only, at the cost of up to one step of latency.</summary>
+    public bool Interpolate { get; set; } = true;
+
+    // Render-interpolation scratch owned by PhysicsWorld2D; never serialized.
+    internal bool HasPose;
+    internal bool PoseApplied;
+    internal Vector2 PreviousPosition;
+    internal Vector2 SimulatedPosition;
+    internal Vector2 SavedLocalPosition;
+    internal float PreviousRotation;
+    internal float SimulatedRotation;
+    internal float SavedLocalRotation;
+
     private Vector2 _pendingForce;
     private float _pendingTorque;
 
