@@ -1,5 +1,8 @@
+using System.Runtime.Loader;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Emit;
 using MyEngine.Core.Scripting;
 
 namespace MyEngine.Editor.Scripting;
@@ -21,6 +24,10 @@ public static class ScriptCompiler
 {
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.CSharp12);
 
+    // Scripts of the last successful compile. Unloaded on the next one so hot reloads do not pile up in memory;
+    // unloading is cooperative, so anything still referencing an old type keeps it alive and working.
+    private static AssemblyLoadContext? _loadedScripts;
+
     /// <summary>Compiles every .cs file under <paramref name="assetsRoot"/>, registers the resulting
     /// script types with ScriptRegistry, and returns the outcome (including any compiler errors).</summary>
     public static ScriptCompilationResult CompileProject(string assetsRoot)
@@ -36,7 +43,8 @@ public static class ScriptCompiler
         }
 
         var syntaxTrees = scriptFiles
-            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), ParseOptions, path))
+            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), ParseOptions, path, Encoding.UTF8))
+            .Append(CSharpSyntaxTree.ParseText(ScriptGlobalUsings.Source, ParseOptions, ScriptGlobalUsings.FileName, Encoding.UTF8))
             .ToArray();
 
         var compilation = CSharpCompilation.Create(
@@ -46,8 +54,11 @@ public static class ScriptCompiler
             references: BuildReferences(),
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
+        // Symbols are emitted so a script error reports the file and line it came from.
         using var assemblyStream = new MemoryStream();
-        var emitResult = compilation.Emit(assemblyStream);
+        using var symbolStream = new MemoryStream();
+        var emitResult = compilation.Emit(assemblyStream, symbolStream,
+            options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb));
 
         if (!emitResult.Success)
         {
@@ -58,14 +69,18 @@ public static class ScriptCompiler
             return new ScriptCompilationResult { Success = false, Errors = errors };
         }
 
-        assemblyStream.Seek(0, SeekOrigin.Begin);
-        var assembly = System.Reflection.Assembly.Load(assemblyStream.ToArray());
+        assemblyStream.Position = 0;
+        symbolStream.Position = 0;
+        var context = new AssemblyLoadContext("GameScripts", isCollectible: true);
+        var assembly = context.LoadFromStream(assemblyStream, symbolStream);
 
         var scriptTypes = assembly.GetTypes()
             .Where(t => typeof(Script).IsAssignableFrom(t) && !t.IsAbstract)
             .ToList();
 
         ScriptRegistry.Register(scriptTypes);
+        _loadedScripts?.Unload(); // only after the registry points at the new types
+        _loadedScripts = context;
 
         return new ScriptCompilationResult { Success = true, ScriptTypes = scriptTypes };
     }
@@ -85,18 +100,21 @@ public static class ScriptCompiler
             return new ScriptCompilationResult { Success = true };
 
         var syntaxTrees = scriptFiles
-            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), ParseOptions, path))
+            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), ParseOptions, path, Encoding.UTF8))
+            .Append(CSharpSyntaxTree.ParseText(ScriptGlobalUsings.Source, ParseOptions, ScriptGlobalUsings.FileName, Encoding.UTF8))
             .ToArray();
 
         var compilation = CSharpCompilation.Create(
             assemblyName: Path.GetFileNameWithoutExtension(outputDllPath),
             syntaxTrees: syntaxTrees,
             references: BuildReferences(),
-            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+                optimizationLevel: OptimizationLevel.Release));
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputDllPath)!);
         using var fileStream = File.Create(outputDllPath);
-        var emitResult = compilation.Emit(fileStream);
+        var emitResult = compilation.Emit(fileStream,
+            options: new EmitOptions(debugInformationFormat: DebugInformationFormat.Embedded));
 
         if (!emitResult.Success)
         {
