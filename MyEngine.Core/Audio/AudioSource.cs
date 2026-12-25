@@ -234,7 +234,7 @@ public sealed class AudioSource : Component
         _oneShotInstances.Clear();
     }
 
-    public override void Update(GameTime gameTime)
+    public override void Update(float deltaTime)
     {
         if (!_hasAutoStarted)
         {
@@ -249,7 +249,7 @@ public sealed class AudioSource : Component
         if (_awaitingFinishedNotification && _mainInstance is { State: SoundState.Stopped })
         {
             _awaitingFinishedNotification = false;
-            foreach (var c in Owner.Components) c.OnAudioFinished(this);
+            Owner.Broadcast("OnAudioFinished", this, static (c, source) => c.OnAudioFinished(source));
         }
 
         for (int i = _oneShotInstances.Count - 1; i >= 0; i--)

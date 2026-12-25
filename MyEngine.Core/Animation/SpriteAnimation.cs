@@ -31,7 +31,7 @@ namespace MyEngine.Core.Animation;
 /// ## Editor-time preview
 /// Component.Update (and therefore SpriteAnimation.Update) only ever runs during Play Mode — see
 /// EditorApp.Update, which calls Scene.Update only while IsPlaying. Tick(float) is the same per-frame
-/// advance logic Update(GameTime) calls, exposed separately so the Inspector's animation preview can drive
+/// advance logic Update(float) calls, exposed separately so the Inspector's animation preview can drive
 /// it directly by hand while the game isn't running (see InspectorPanel.DrawSpriteAnimation).
 /// </summary>
 public sealed class SpriteAnimation : Component, IAnimationSource
@@ -130,7 +130,7 @@ public sealed class SpriteAnimation : Component, IAnimationSource
 
     // ---------------------------------------------------------------- ticking
 
-    public override void Update(GameTime gameTime)
+    public override void Update(float deltaTime)
     {
         if (!_hasAutoStarted)
         {
@@ -138,12 +138,12 @@ public sealed class SpriteAnimation : Component, IAnimationSource
             if (!string.IsNullOrEmpty(DefaultClip)) Play(DefaultClip);
         }
 
-        Tick((float)gameTime.ElapsedGameTime.TotalSeconds);
+        Tick(deltaTime);
     }
 
     /// <summary>Advances playback by <paramref name="deltaSeconds"/> and, if the discrete frame changed,
     /// pushes it to the sibling SpriteRenderer and notifies OnAnimationFrame/OnAnimationComplete. Called
-    /// from Update(GameTime) during Play Mode; called directly by the Inspector's preview otherwise — see
+    /// from Update(float) during Play Mode; called directly by the Inspector's preview otherwise — see
     /// this class's own doc comment.</summary>
     public void Tick(float deltaSeconds)
     {
@@ -153,11 +153,13 @@ public sealed class SpriteAnimation : Component, IAnimationSource
         if (result.FrameChanged)
         {
             ApplyFrameToRenderer();
-            foreach (var c in Owner.Components) c.OnAnimationFrame(this, _currentClip.Name, _player.CurrentFrame);
+            Owner.Broadcast("OnAnimationFrame", (Source: this, Clip: _currentClip.Name, Frame: _player.CurrentFrame),
+                static (c, s) => c.OnAnimationFrame(s.Source, s.Clip, s.Frame));
         }
         if (result.Completed)
         {
-            foreach (var c in Owner.Components) c.OnAnimationComplete(this, _currentClip.Name);
+            Owner.Broadcast("OnAnimationComplete", (Source: this, Clip: _currentClip.Name),
+                static (c, s) => c.OnAnimationComplete(s.Source, s.Clip));
         }
     }
 
