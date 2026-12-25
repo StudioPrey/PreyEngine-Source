@@ -126,6 +126,8 @@ public sealed class RuntimeGame : Game
     {
         var scene = SceneSerializer.Load(Path.Combine(_gameDirectory, "Assets", relativePath));
         RuntimeAssets.ResolveSceneAssets(scene);
+        // A shipped game has no console: without this, a script disabled by an exception would fail silently.
+        scene.ScriptFaulted += error => LogNote(error.ToString());
         return scene;
     }
 
