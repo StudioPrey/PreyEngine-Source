@@ -1,5 +1,7 @@
 using Microsoft.Xna.Framework;
 
+using MyEngine.Core.Scripting;
+
 namespace MyEngine.Core.ECS;
 
 /// <summary>
@@ -151,7 +153,7 @@ public sealed class GameObject
             _iterationSnapshot = _components.ToArray();
     }
 
-    private void RunComponentLoop(GameTime gameTime, bool draw)
+    private void RunComponentLoop(float deltaTime, bool draw)
     {
         _iterationDepth++;
         try
@@ -171,7 +173,14 @@ public sealed class GameObject
                 }
 
                 if (!c.Enabled) continue;
-                if (draw) c.Draw(gameTime); else c.Update(gameTime);
+                try
+                {
+                    if (draw) c.Draw(deltaTime); else c.Update(deltaTime);
+                }
+                catch (Exception exception) when (c is Script)
+                {
+                    ((Script)c).Fault(draw ? "Draw" : "OnUpdate", exception);
+                }
             }
         }
         finally
@@ -180,15 +189,33 @@ public sealed class GameObject
         }
     }
 
-    internal void UpdateAll(GameTime gameTime)
+    /// <summary>Calls <paramref name="notify"/> on every component, isolating a script that throws. Indexed, so
+    /// no enumerator is allocated; pass a static lambda and a value-tuple state to keep it allocation-free.</summary>
+    internal void Broadcast<TState>(string callback, TState state, Action<Component, TState> notify)
     {
-        if (!ActiveInHierarchy) return;
-        RunComponentLoop(gameTime, draw: false);
+        for (int i = 0; i < _components.Count; i++)
+        {
+            var component = _components[i];
+            try
+            {
+                notify(component, state);
+            }
+            catch (Exception exception) when (component is Script)
+            {
+                ((Script)component).Fault(callback, exception);
+            }
+        }
     }
 
-    internal void DrawAll(GameTime gameTime)
+    internal void UpdateAll(float deltaTime)
     {
         if (!ActiveInHierarchy) return;
-        RunComponentLoop(gameTime, draw: true);
+        RunComponentLoop(deltaTime, draw: false);
+    }
+
+    internal void DrawAll(float deltaTime)
+    {
+        if (!ActiveInHierarchy) return;
+        RunComponentLoop(deltaTime, draw: true);
     }
 }
