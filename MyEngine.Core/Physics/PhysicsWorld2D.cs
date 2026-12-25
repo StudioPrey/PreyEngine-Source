@@ -1,6 +1,7 @@
 using System.Buffers;
 using Microsoft.Xna.Framework;
 using MyEngine.Core.ECS;
+using MyEngine.Core.Scripting;
 
 namespace MyEngine.Core.Physics;
 
@@ -28,6 +29,14 @@ public sealed class PhysicsWorld2D
 
     private readonly IPhysicsBackend2D _backend;
     private float _accumulator;
+    private readonly List<Rigidbody2D> _bodies = new();
+
+    /// <summary>Called once before every fixed step, with <see cref="FixedTimestep"/>. The owning Scene uses it
+    /// to run scripts' OnFixedUpdate.</summary>
+    internal Action<float>? BeforeFixedStep;
+
+    /// <summary>How far, from 0 to 1, the current frame is between the last two fixed steps.</summary>
+    public float InterpolationAlpha => Math.Clamp(_accumulator / FixedTimestep, 0f, 1f);
 
     /// <summary>World gravity, applied every step to every Dynamic body (scaled by that body's own
     /// GravityScale). Defaults to a modest downward pull matching Godot 2D's own default.</summary>
@@ -39,8 +48,21 @@ public sealed class PhysicsWorld2D
     /// engine (Bullet, PhysX, ...) later without changing anything else in Core or the Editor.</summary>
     public PhysicsWorld2D(IPhysicsBackend2D backend) => _backend = backend;
 
-    internal void RegisterBody(Rigidbody2D body) => _backend.RegisterBody(body);
-    internal void UnregisterBody(Rigidbody2D body) => _backend.UnregisterBody(body);
+    internal void RegisterBody(Rigidbody2D body)
+    {
+        body.HasPose = false;
+        body.PreviousPosition = body.Transform.Position;
+        body.PreviousRotation = body.Transform.Rotation;
+        _bodies.Add(body);
+        _backend.RegisterBody(body);
+    }
+
+    internal void UnregisterBody(Rigidbody2D body)
+    {
+        _bodies.Remove(body);
+        _backend.UnregisterBody(body);
+    }
+
     internal void RegisterCollider(Collider2D collider) => _backend.RegisterCollider(collider);
     internal void UnregisterCollider(Collider2D collider) => _backend.UnregisterCollider(collider);
 
@@ -65,7 +87,11 @@ public sealed class PhysicsWorld2D
 
         while (_accumulator >= FixedTimestep && steps < MaxStepsPerFrame)
         {
+            // Captured before OnFixedUpdate, so a body moved from there is interpolated too.
+            CapturePreviousPoses();
+            BeforeFixedStep?.Invoke(FixedTimestep);
             _backend.Step(FixedTimestep, Gravity);
+            CaptureSimulatedPoses();
             DispatchEvents();
             _accumulator -= FixedTimestep;
             steps++;
@@ -77,48 +103,64 @@ public sealed class PhysicsWorld2D
 
     private void DispatchEvents()
     {
-        foreach (var evt in _backend.ConsumeEvents())
+        int count = _backend.PendingEventCount;
+        if (count == 0) return;
+
+        // A rented copy: a handler may destroy objects, which queues new events and can flush them re-entrantly.
+        var events = ArrayPool<PhysicsEvent2D>.Shared.Rent(count);
+        try
         {
-            switch (evt.Kind)
-            {
-                case PhysicsEventKind.CollisionEnter:
-                    DispatchCollision(evt, static (c, collision) => c.OnCollisionEnter2D(collision));
-                    break;
-                case PhysicsEventKind.CollisionStay:
-                    DispatchCollision(evt, static (c, collision) => c.OnCollisionStay2D(collision));
-                    break;
-                case PhysicsEventKind.CollisionExit:
-                    DispatchCollision(evt, static (c, collision) => c.OnCollisionExit2D(collision));
-                    break;
-                case PhysicsEventKind.TriggerEnter:
-                    DispatchTrigger(evt, static (c, other) => c.OnTriggerEnter2D(other));
-                    break;
-                case PhysicsEventKind.TriggerStay:
-                    DispatchTrigger(evt, static (c, other) => c.OnTriggerStay2D(other));
-                    break;
-                case PhysicsEventKind.TriggerExit:
-                    DispatchTrigger(evt, static (c, other) => c.OnTriggerExit2D(other));
-                    break;
-            }
+            count = _backend.DrainEvents(events);
+            for (int i = 0; i < count; i++)
+                Dispatch(events[i]);
+        }
+        finally
+        {
+            ArrayPool<PhysicsEvent2D>.Shared.Return(events, clearArray: true);
         }
     }
 
-    private static void DispatchCollision(PhysicsEvent2D evt, Action<Component, Collision2D> invoke)
+    private static void Dispatch(in PhysicsEvent2D evt)
+    {
+        switch (evt.Kind)
+        {
+            case PhysicsEventKind.CollisionEnter:
+                DispatchCollision(evt, "OnCollisionEnter2D", static (c, collision) => c.OnCollisionEnter2D(collision));
+                break;
+            case PhysicsEventKind.CollisionStay:
+                DispatchCollision(evt, "OnCollisionStay2D", static (c, collision) => c.OnCollisionStay2D(collision));
+                break;
+            case PhysicsEventKind.CollisionExit:
+                DispatchCollision(evt, "OnCollisionExit2D", static (c, collision) => c.OnCollisionExit2D(collision));
+                break;
+            case PhysicsEventKind.TriggerEnter:
+                DispatchTrigger(evt, "OnTriggerEnter2D", static (c, other) => c.OnTriggerEnter2D(other));
+                break;
+            case PhysicsEventKind.TriggerStay:
+                DispatchTrigger(evt, "OnTriggerStay2D", static (c, other) => c.OnTriggerStay2D(other));
+                break;
+            case PhysicsEventKind.TriggerExit:
+                DispatchTrigger(evt, "OnTriggerExit2D", static (c, other) => c.OnTriggerExit2D(other));
+                break;
+        }
+    }
+
+    private static void DispatchCollision(in PhysicsEvent2D evt, string callback, Action<Component, Collision2D> invoke)
     {
         var fromA = new Collision2D(evt.ColliderB, evt.Normal, evt.ContactPoint, evt.RelativeVelocity);
-        NotifyAllComponents(evt.ColliderA.Owner, fromA, invoke);
+        NotifyAllComponents(evt.ColliderA.Owner, fromA, callback, invoke);
 
         var fromB = new Collision2D(evt.ColliderA, -evt.Normal, evt.ContactPoint, -evt.RelativeVelocity);
-        NotifyAllComponents(evt.ColliderB.Owner, fromB, invoke);
+        NotifyAllComponents(evt.ColliderB.Owner, fromB, callback, invoke);
     }
 
-    private static void DispatchTrigger(PhysicsEvent2D evt, Action<Component, Collider2D> invoke)
+    private static void DispatchTrigger(in PhysicsEvent2D evt, string callback, Action<Component, Collider2D> invoke)
     {
-        NotifyAllComponents(evt.ColliderA.Owner, evt.ColliderB, invoke);
-        NotifyAllComponents(evt.ColliderB.Owner, evt.ColliderA, invoke);
+        NotifyAllComponents(evt.ColliderA.Owner, evt.ColliderB, callback, invoke);
+        NotifyAllComponents(evt.ColliderB.Owner, evt.ColliderA, callback, invoke);
     }
 
-    private static void NotifyAllComponents<TPayload>(GameObject owner, TPayload payload, Action<Component, TPayload> invoke)
+    private static void NotifyAllComponents<TPayload>(GameObject owner, TPayload payload, string callback, Action<Component, TPayload> invoke)
     {
         // Matches Unity's behavior of delivering collision messages to every component on the GameObject,
         // not just a single designated "physics listener" — a Script, an audio-on-impact component, etc.
@@ -133,12 +175,97 @@ public sealed class PhysicsWorld2D
         {
             for (int i = 0; i < count; i++) snapshot[i] = components[i];
             for (int i = 0; i < count; i++)
-                if (snapshot[i].Enabled) invoke(snapshot[i], payload);
+            {
+                var component = snapshot[i];
+                if (!component.Enabled) continue;
+                try
+                {
+                    invoke(component, payload);
+                }
+                catch (Exception exception) when (component is Script)
+                {
+                    ((Script)component).Fault(callback, exception);
+                }
+            }
         }
         finally
         {
             Array.Clear(snapshot, 0, count);
             ArrayPool<Component>.Shared.Return(snapshot);
+        }
+    }
+
+    // ---------------------------------------------------------------- render interpolation
+
+    /// <summary>The pose to draw <paramref name="body"/> at this frame, blended between the last two fixed steps.
+    /// False when it should be drawn where it is: not interpolating, never stepped, or moved by hand since the
+    /// last step (a teleport must not be smeared across frames).</summary>
+    public bool TryGetRenderPose(Rigidbody2D body, out Vector2 position, out float rotation)
+    {
+        position = default;
+        rotation = 0f;
+        if (!body.Interpolate || !body.HasPose) return false;
+        if (body.Transform.Position != body.SimulatedPosition || body.Transform.Rotation != body.SimulatedRotation)
+            return false;
+
+        float alpha = InterpolationAlpha;
+        position = Vector2.Lerp(body.PreviousPosition, body.SimulatedPosition, alpha);
+        rotation = body.PreviousRotation + (body.SimulatedRotation - body.PreviousRotation) * alpha;
+        return true;
+    }
+
+    /// <summary>Temporarily moves interpolating bodies to their render pose. Always pair with
+    /// <see cref="RestoreSimulationPoses"/> in a finally block.</summary>
+    internal void ApplyRenderPoses()
+    {
+        for (int i = 0; i < _bodies.Count; i++)
+        {
+            var body = _bodies[i];
+            if (body.PoseApplied || !TryGetRenderPose(body, out var position, out var rotation)) continue;
+
+            body.SavedLocalPosition = body.Transform.LocalPosition;
+            body.SavedLocalRotation = body.Transform.LocalRotation;
+            body.PoseApplied = true;
+            body.Transform.Position = position;
+            body.Transform.Rotation = rotation;
+        }
+    }
+
+    /// <summary>Puts every body moved by <see cref="ApplyRenderPoses"/> back exactly where the simulation left it.</summary>
+    internal void RestoreSimulationPoses()
+    {
+        // Reverse order, so a child body is restored before the parent it was positioned against.
+        for (int i = _bodies.Count - 1; i >= 0; i--)
+        {
+            var body = _bodies[i];
+            if (!body.PoseApplied) continue;
+
+            body.PoseApplied = false;
+            body.Transform.LocalPosition = body.SavedLocalPosition;
+            body.Transform.LocalRotation = body.SavedLocalRotation;
+        }
+    }
+
+    private void CapturePreviousPoses()
+    {
+        for (int i = 0; i < _bodies.Count; i++)
+        {
+            var body = _bodies[i];
+            if (!body.Interpolate || body.BodyType == BodyType2D.Static) continue;
+            body.PreviousPosition = body.Transform.Position;
+            body.PreviousRotation = body.Transform.Rotation;
+        }
+    }
+
+    private void CaptureSimulatedPoses()
+    {
+        for (int i = 0; i < _bodies.Count; i++)
+        {
+            var body = _bodies[i];
+            body.HasPose = body.Interpolate && body.BodyType != BodyType2D.Static;
+            if (!body.HasPose) continue;
+            body.SimulatedPosition = body.Transform.Position;
+            body.SimulatedRotation = body.Transform.Rotation;
         }
     }
 
