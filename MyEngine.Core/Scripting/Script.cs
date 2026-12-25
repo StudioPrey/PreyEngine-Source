@@ -1,7 +1,7 @@
 using Microsoft.Xna.Framework;
 using MyEngine.Core.ECS;
 using MyEngine.Core.Physics;
-
+using MyEngine.Core.SceneSystem;
 
 namespace MyEngine.Core.Scripting;
 
@@ -9,7 +9,7 @@ namespace MyEngine.Core.Scripting;
 /// Base class every user-written game script inherits from. This exists as a thin translation layer on
 /// top of <see cref="Component"/> — deliberately a SEPARATE class from Component, not a modification of
 /// it, for two reasons:
-///   1. The engine-internal API (Component, GameTime, the OnAttach/Update lifecycle names) can keep
+///   1. The engine-internal API (Component, the OnAttach/Update lifecycle names) can keep
 ///      evolving without breaking every script ever written against it.
 ///   2. Every "friendly name" a script author sees lives in exactly one file. Adding another
 ///      Unity-familiar convenience later (another lifecycle hook, another helper method) means adding
@@ -41,6 +41,9 @@ public abstract class Script : Component
 {
     private bool _hasAwoken;
     private bool _hasStarted;
+    private bool _wasActiveAndEnabled;
+    private bool _destroyed;
+    private bool _isFaulted;
 
     // ---------------------------------------------------------------- Unity-style aliases
     // Every one of these forwards to something that already exists on Component/GameObject — the value
@@ -72,8 +75,17 @@ public abstract class Script : Component
     /// use from anywhere a script's lifecycle methods run — by then Owner is always in a scene.</summary>
     public PhysicsWorld2D physics => Owner.Scene!.Physics;
 
+    /// <summary>The scene containing this script.</summary>
+    public Scene? scene => Owner.Scene;
+
+    /// <summary>True when both this script and its GameObject hierarchy are enabled.</summary>
+    public bool isActiveAndEnabled => Enabled && Owner.ActiveInHierarchy;
+
+    /// <summary>Whether this script has completed its first Start call.</summary>
+    public bool didStart => _hasStarted;
+
     // ---------------------------------------------------------------- lifecycle (override these, not Component's)
-    // Update(GameTime) from Component is sealed below specifically so a script can't accidentally override
+    // Update(float) from Component is sealed below specifically so a script can't accidentally override
     // the "wrong" (engine-facing) lifecycle method and wonder why Start/OnUpdate never fire — there is
     // exactly one correct set of hooks to override, and the compiler enforces it.
     //
@@ -89,9 +101,24 @@ public abstract class Script : Component
     /// <summary>Called once, right after Awake and before this script's first OnUpdate.</summary>
     protected virtual void Start() { }
 
+    /// <summary>Called when this script becomes active and enabled.</summary>
+    protected virtual void OnEnable() { }
+
+    /// <summary>Called when this script becomes disabled or its GameObject hierarchy becomes inactive.</summary>
+    protected virtual void OnDisable() { }
+
+    /// <summary>Called once per physics step before the scene physics simulation advances.</summary>
+    protected virtual void FixedUpdate(float fixedDeltaTime) { }
+
     /// <summary>Called every frame while Play Mode is running and this script is enabled.</summary>
     /// <param name="deltaTime">Seconds since the last frame — same value as Time.DeltaTime.</param>
     protected virtual void OnUpdate(float deltaTime) { }
+
+    /// <summary>Called once per frame after all regular script updates have completed.</summary>
+    protected virtual void LateUpdate(float deltaTime) { }
+
+    /// <summary>Called once when this script is removed or its GameObject is destroyed.</summary>
+    protected virtual void OnDestroy() { }
 
     /// <summary>Runs Awake() exactly once. Called by Scene.Update's sweep before any script in the scene
     /// gets RunStartIfNeeded — see that method. No-op on every call after the first.</summary>
@@ -103,7 +130,8 @@ public abstract class Script : Component
     {
         if (_hasAwoken) return;
         _hasAwoken = true;
-        Awake();
+        try { Awake(); }
+        catch (Exception exception) { Fault(nameof(Awake), exception); }
     }
 
     /// <summary>Runs Start() exactly once, guaranteeing Awake() has already run first (calling
@@ -113,16 +141,75 @@ public abstract class Script : Component
     {
         if (_hasStarted) return;
         RunAwakeIfNeeded();
+        if (_isFaulted && !Enabled) return; // Awake threw: Start waits until someone re-enables the script
+        _isFaulted = false;
+        RefreshEnabledState();
+        if (_isFaulted) { _wasActiveAndEnabled = false; return; }
         _hasStarted = true;
-        Start();
+        try { Start(); }
+        catch (Exception exception) { Fault(nameof(Start), exception); }
     }
 
-    public sealed override void Update(GameTime gameTime)
+    internal void RunEnabledStateIfNeeded() => RefreshEnabledState();
+
+    private void RefreshEnabledState()
     {
-        OnUpdate((float)gameTime.ElapsedGameTime.TotalSeconds);
+        bool active = isActiveAndEnabled;
+        if (active == _wasActiveAndEnabled) return;
+        _wasActiveAndEnabled = active;
+        try
+        {
+            if (active) OnEnable();
+            else OnDisable();
+        }
+        catch (Exception exception) { Fault(active ? nameof(OnEnable) : nameof(OnDisable), exception); }
     }
 
+    internal void RunFixedUpdate(float deltaTime)
+    {
+        if (!_hasStarted || _destroyed || !isActiveAndEnabled) return;
+        try { FixedUpdate(deltaTime); }
+        catch (Exception exception) { Fault(nameof(FixedUpdate), exception); }
+    }
 
+    internal void RunLateUpdate(float deltaTime)
+    {
+        if (!_hasStarted || _destroyed || !isActiveAndEnabled) return;
+        try { LateUpdate(deltaTime); }
+        catch (Exception exception) { Fault(nameof(LateUpdate), exception); }
+    }
+
+    public override void OnDetach()
+    {
+        if (_destroyed) return;
+        _destroyed = true; // set first: OnDisable/OnDestroy may destroy this object again
+        if (_wasActiveAndEnabled)
+        {
+            _wasActiveAndEnabled = false;
+            try { OnDisable(); }
+            catch (Exception exception) { Fault(nameof(OnDisable), exception); }
+        }
+        try { OnDestroy(); }
+        catch (Exception exception) { Fault(nameof(OnDestroy), exception); }
+        base.OnDetach();
+    }
+
+    internal bool IsDestroyed => _destroyed;
+
+    /// <summary>Disables this script and reports what it threw, so one bad script cannot stop the game.</summary>
+    internal void Fault(string callback, Exception exception)
+    {
+        _isFaulted = true;
+        Enabled = false;
+        var error = new ScriptError(this, callback, exception);
+        if (Owner.Scene is { } owningScene) owningScene.ReportScriptError(error);
+        else Console.Error.WriteLine(error.ToString());
+    }
+
+    public sealed override void Update(float deltaTime)
+    {
+        OnUpdate(deltaTime);
+    }
 
     // ---------------------------------------------------------------- convenience methods
 
@@ -131,6 +218,51 @@ public abstract class Script : Component
 
     /// <summary>Shortcut for gameObject.AddComponent&lt;T&gt;().</summary>
     public T AddComponent<T>() where T : Component, new() => Owner.AddComponent<T>();
+
+    /// <summary>Returns the first matching component on a child GameObject.</summary>
+    public T? GetComponentInChildren<T>() where T : Component
+    {
+        foreach (var child in transform.Children)
+        {
+            var component = child.Owner.GetComponent<T>();
+            if (component != null) return component;
+            var nested = FindInChildren<T>(child);
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+
+    /// <summary>Returns the first matching component on a parent GameObject.</summary>
+    public T? GetComponentInParent<T>() where T : Component
+    {
+        var parent = transform.Parent;
+        while (parent != null)
+        {
+            var component = parent.Owner.GetComponent<T>();
+            if (component != null) return component;
+            parent = parent.Parent;
+        }
+        return null;
+    }
+
+    private static T? FindInChildren<T>(Transform parent) where T : Component
+    {
+        foreach (var child in parent.Children)
+        {
+            var component = child.Owner.GetComponent<T>();
+            if (component != null) return component;
+            var nested = FindInChildren<T>(child);
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+
+    /// <summary>Creates a copy of a GameObject hierarchy in this script's scene.</summary>
+    public GameObject Instantiate(GameObject original, Vector2? worldPosition = null, Transform? parent = null)
+    {
+        if (scene == null) throw new InvalidOperationException("A script must belong to a scene to instantiate objects.");
+        return PrefabSerializer.Instantiate(PrefabSerializer.CreateFromGameObject(original), scene, parent, worldPosition);
+    }
 
     /// <summary>Removes <paramref name="target"/> from the scene entirely (equivalent to Unity's Destroy(gameObject)).</summary>
     public void Destroy(GameObject target) => target.Scene?.Destroy(target);
