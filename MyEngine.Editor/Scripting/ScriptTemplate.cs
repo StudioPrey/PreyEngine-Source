@@ -24,17 +24,20 @@ public static class ScriptTemplate
 
     public static string Generate(string className) =>
         $$"""
-        using MyEngine.Core.InputSystem;
-        using MyEngine.Core.Scripting;
-
         public class {{className}} : Script
         {
+            [SerializeField]
+            [Range(0f, 500f)]
+            public float speed = 100f;
+
             protected override void Start()
             {
             }
 
             protected override void OnUpdate(float deltaTime)
             {
+                if (Input.IsKeyDown(Keys.Right))
+                    transform.Position += Vector2.UnitX * speed * deltaTime;
             }
         }
 

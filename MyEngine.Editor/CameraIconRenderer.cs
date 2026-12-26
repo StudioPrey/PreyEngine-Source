@@ -43,12 +43,12 @@ public sealed class CameraIconRenderer : IDisposable
     /// accurate: it has to match what the exported game will actually show, not an arbitrary shape sized to
     /// however wide the Editor's own Viewport panel happens to be right now.</summary>
     public void Draw(EditorState state, XnaMatrix viewMatrix, ImVec2 imageMin, ImVec2 imageMax, ImDrawListPtr drawList,
-        XnaVector2 targetResolution)
+        XnaVector2 targetResolution, bool allowSelection = true)
     {
         drawList.PushClipRect(imageMin, imageMax, true);
 
         var mouse = ImGui.GetMousePos();
-        bool clicked = ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+        bool clicked = allowSelection && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
 
         foreach (var go in state.ActiveScene.GameObjects)
         {

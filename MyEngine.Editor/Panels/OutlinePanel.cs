@@ -4,6 +4,7 @@ using MyEngine.Core.Audio;
 using MyEngine.Core.Components;
 using MyEngine.Core.ECS;
 using MyEngine.Core.SceneSystem;
+using MyEngine.Core.UI;
 using MyEngine.Editor.UndoSystem;
 
 namespace MyEngine.Editor.Panels;
@@ -82,6 +83,7 @@ public static class OutlinePanel
     /// right-click menu — one list so the two can never drift apart.</summary>
     private static void DrawCreateMenuItems(EditorState state)
     {
+        UiInspectorPanel.DrawCreateMenu(state);
         if (ImGui.MenuItem("Create Empty"))
             AssetDropHandler.CreateEmptyGameObject(state);
 
@@ -178,6 +180,8 @@ public static class OutlinePanel
             if (ImGui.MenuItem("Create Empty Child"))
                 AssetDropHandler.CreateEmptyChild(state, go);
 
+            UiInspectorPanel.DrawCreateMenu(state, go);
+
             ImGui.Separator();
             if (ImGui.BeginMenu("Audio"))
             {
@@ -222,6 +226,8 @@ public static class OutlinePanel
     /// uses, so the same glyph means "empty GameObject" everywhere in the editor.</summary>
     private static Action<ImDrawListPtr, System.Numerics.Vector2, System.Numerics.Vector2, uint> GetGameObjectIcon(GameObject go)
     {
+        if (go.GetComponent<UiCanvas>() != null) return EditorIcons.Grid;
+        if (go.GetComponent<UiRect>() != null) return BlockIcons.Square;
         if (go.GetComponent<Camera2D>() != null) return BlockIcons.Camera;
         if (go.GetComponent<AudioSource>() != null) return EditorIcons.Audio;
         if (go.GetComponent<SpriteAnimation>() != null) return BlockIcons.Animation;

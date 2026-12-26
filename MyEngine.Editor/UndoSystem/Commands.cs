@@ -105,7 +105,11 @@ public sealed class CreateDeleteGameObjectCommand : IEditorCommand
         {
             var root = lookup[_snapshot[0].Id];
             var parent = _scene.FindById(_parentId);
-            if (parent != null) root.SetParent(parent, keepWorldPosition: false);
+            if (parent != null)
+            {
+                root.SetParent(parent, keepWorldPosition: false);
+                if (_snapshot[0].SiblingIndex is { } index) root.Transform.SetSiblingIndex(index);
+            }
         }
 
         RelinkExternalReferences(lookup);

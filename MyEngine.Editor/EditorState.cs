@@ -115,6 +115,30 @@ public sealed class EditorState
     public void RequestScriptCompile() => ScriptCompileRequested = true;
     public void ClearScriptCompileRequest() => ScriptCompileRequested = false;
 
+    // ---------------------------------------------------------------- toolbar commands
+    // The Toolbar only draws buttons; the actions themselves (saving, building, ...) live in EditorApp. Same
+    // request/poll pattern as ScriptCompileRequested above: a button raises the flag, EditorApp acts on it at
+    // the start of its next Update and clears it.
+
+    public bool SaveRequested { get; private set; }
+    public void RequestSave() => SaveRequested = true;
+    public void ClearSaveRequest() => SaveRequested = false;
+
+    public bool BuildRequested { get; private set; }
+    public void RequestBuild() => BuildRequested = true;
+    public void ClearBuildRequest() => BuildRequested = false;
+
+    public bool BuildSettingsRequested { get; private set; }
+    public void RequestBuildSettings() => BuildSettingsRequested = true;
+    public void ClearBuildSettingsRequest() => BuildSettingsRequested = false;
+
+    /// <summary>True while scripts are being recompiled in the background. Written by EditorApp every frame so the
+    /// Toolbar can show it.</summary>
+    public bool IsCompilingScripts { get; set; }
+
+    /// <summary>True while a standalone build is running in the background. Written by EditorApp every frame so the Toolbar can show it.</summary>
+    public bool IsBuilding { get; set; }
+
     /// <summary>True if EditScene has changes that haven't been saved to disk. Tracked automatically —
     /// every scene-mutating action in this editor flows through the Undo stack, so listening to its
     /// Changed event is enough; nothing needs to remember to flag this separately.</summary>
@@ -219,6 +243,21 @@ public sealed class EditorState
         if (SaveData.LastError != null) LogMessage($"WARNING: {SaveData.LastError}");
 
         LogMessage("Entered Play Mode.");
+    }
+
+    /// <summary>Puts <paramref name="next"/> in place of the running Play Mode scene — what happens when a script
+    /// calls SceneManager.LoadScene. The edit scene is untouched, so stopping Play Mode still returns to exactly
+    /// what was being edited. Returns the scene that was replaced; the caller unloads it (after releasing anything
+    /// built on top of it, such as the UI adapter). Selection is cleared: what was selected lived in the old scene.</summary>
+    public Scene SwapPlayScene(Scene next)
+    {
+        if (PlayScene == null) throw new InvalidOperationException("Play Mode is not running.");
+
+        var previous = PlayScene;
+        PlayScene = next;
+        Selected = null;
+        Undo.Clear();
+        return previous;
     }
 
     /// <summary>Exits Play Mode and discards every change made while playing.</summary>

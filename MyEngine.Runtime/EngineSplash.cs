@@ -44,7 +44,7 @@ internal sealed class EngineSplash : IDisposable
 
     public bool IsFinished => _timeline.IsFinished;
 
-    public void Update(GameTime gameTime) => _timeline.Advance((float)gameTime.ElapsedGameTime.TotalSeconds);
+    public void Update(float deltaSeconds) => _timeline.Advance(deltaSeconds);
 
     public void Draw(GraphicsDevice graphicsDevice)
     {

@@ -6,6 +6,8 @@ RuntimeGame and EditorApp host the adapter and MonoGame solid-rectangle renderer
 creation, Inspector editing, picking, movement, resizing and undo/redo. Texture binding, text rendering,
 keyboard focus and advanced widgets are not implemented.
 
+The detailed Persian usage guide is `USER_GUIDE.fa.md` in this directory. It covers menus, every exposed
+field, anchor examples, input ownership, script lifecycle, persistence and troubleshooting.
 
 ## Ownership and ordering
 
@@ -61,3 +63,19 @@ Legacy `RectTransform`, `Canvas`, `UIImage`, `UIText`, `UIButton` still load as 
 as in the existing engine; this is not a migration of their removed UI data. New `Ui*` files require the
 updated engine; older binaries do not recognize the new type tags.
 
+## Validation
+
+From `src`:
+
+```powershell
+dotnet run --project tests/UiRegression -c Release
+dotnet run --project tests/RuntimeRegression -c Release
+dotnet build ../MyEngine.sln --no-restore
+```
+
+The UI runner covers core layout, adapter behavior, persistence, editor authoring/undo and pointer sessions.
+Both stable core and scene-adapter paths measured 0 allocated bytes over 1,000 warmed frames. This does
+not include scene edits, collection growth, serialization, callbacks or a future GPU/text backend.
+RuntimeRegression compiles the existing RuntimeBench sources against current Core, keeping its outputs
+under `src`; all 124 existing visibility assertions passed and behavioral/render fingerprints matched
+the pre-change benchmark. Full solution build passed with the existing MonoGame content-reference warning.

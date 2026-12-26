@@ -82,6 +82,7 @@ public static class ScriptProjectGenerator
 
             var problems = new List<string>();
             changed |= WriteIfChanged(GetProjectFilePath(projectPath), BuildProjectFile(coreDll, monoGameDll), problems);
+            changed |= WriteIfChanged(Path.Combine(projectPath, ScriptGlobalUsings.FileName), ScriptGlobalUsings.Source, problems);
             changed |= WriteIfChanged(GetSolutionFilePath(projectPath), BuildSolutionFile(projectPath), problems);
 
             return problems.Count == 0 ? null : string.Join(" ", problems);
@@ -121,6 +122,7 @@ public static class ScriptProjectGenerator
         sb.Append("    <NuGetAudit>false</NuGetAudit>").Append(nl);
         sb.Append("  </PropertyGroup>").Append(nl);
         sb.Append("  <ItemGroup>").Append(nl);
+        sb.Append("    <Compile Include=\"").Append(ScriptGlobalUsings.FileName).Append("\" />").Append(nl);
         // Same file set ScriptCompiler compiles: every .cs under Assets/, recursively.
         sb.Append("    <Compile Include=\"Assets/**/*.cs\" />").Append(nl);
         sb.Append("  </ItemGroup>").Append(nl);
