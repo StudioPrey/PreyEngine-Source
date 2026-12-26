@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using MyEngine.Core.Scripting;
 
 namespace MyEngine.Core.SceneSystem;
@@ -8,24 +9,37 @@ namespace MyEngine.Core.SceneSystem;
 /// Captures and restores the public instance fields of a Script for scene/prefab persistence, using
 /// plain string values so ScriptComponentData.Fields stays a simple, JSON-friendly Dictionary&lt;string,string&gt;.
 ///
-/// Supported field types for this first version: float, int, bool, string. This deliberately does NOT
-/// attempt Vector2/arrays/enums/object references yet — better to clearly support a few types correctly
-/// than to half-support everything. Extend SupportedFieldTypes + the two convert methods together when
-/// adding a new type; nothing else needs to change (the Inspector's script UI reads the same field list).
+/// Supported field types are the common scalar values plus Vector2 and enums. Public fields are exposed by
+/// default; private fields can opt in with [SerializeField].
 /// </summary>
 public static class ScriptSerialization
 {
-    public static readonly IReadOnlyList<Type> SupportedFieldTypes = new[]
-    {
-        typeof(float), typeof(int), typeof(bool), typeof(string),
-    };
-
     /// <summary>Public instance fields of <paramref name="scriptType"/> that can be persisted/edited — used
     /// by both serialization here and the Inspector's generic script field UI, so they always agree on
     /// exactly which fields are exposed.</summary>
-    public static IEnumerable<FieldInfo> GetEditableFields(Type scriptType) =>
-        scriptType.GetFields(BindingFlags.Public | BindingFlags.Instance)
-            .Where(f => SupportedFieldTypes.Contains(f.FieldType));
+    public static IEnumerable<FieldInfo> GetEditableFields(Type scriptType)
+    {
+        for (var type = scriptType; type != null && type != typeof(object); type = type.BaseType)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                if (field.IsStatic || field.IsInitOnly || field.IsNotSerialized) continue;
+                if (field.GetCustomAttribute<HideInInspectorAttribute>() != null) continue;
+                if (!field.IsPublic && field.GetCustomAttribute<SerializeFieldAttribute>() == null) continue;
+                if (IsSupportedFieldType(field.FieldType)) yield return field;
+            }
+        }
+    }
+
+    public static bool IsSupportedFieldType(Type type) =>
+        type == typeof(float) || type == typeof(int) || type == typeof(bool) ||
+        type == typeof(string) || type == typeof(Vector2) || type.IsEnum;
+
+    public static RangeAttribute? GetRange(FieldInfo field) => field.GetCustomAttribute<RangeAttribute>();
+
+    public static TooltipAttribute? GetTooltip(FieldInfo field) => field.GetCustomAttribute<TooltipAttribute>();
+
+    public static HeaderAttribute? GetHeader(FieldInfo field) => field.GetCustomAttribute<HeaderAttribute>();
 
     public static ScriptComponentData Capture(Script script)
     {
@@ -54,6 +68,8 @@ public static class ScriptSerialization
         int i => i.ToString(CultureInfo.InvariantCulture),
         bool b => b.ToString(CultureInfo.InvariantCulture),
         string s => s,
+        Vector2 v => $"{v.X.ToString("R", CultureInfo.InvariantCulture)},{v.Y.ToString("R", CultureInfo.InvariantCulture)}",
+        Enum e => e.ToString(),
         _ => "",
     };
 
@@ -65,8 +81,17 @@ public static class ScriptSerialization
             if (targetType == typeof(int)) return int.Parse(raw, CultureInfo.InvariantCulture);
             if (targetType == typeof(bool)) return bool.Parse(raw);
             if (targetType == typeof(string)) return raw;
+            if (targetType == typeof(Vector2))
+            {
+                var parts = raw.Split(',', StringSplitOptions.TrimEntries);
+                if (parts.Length == 2 &&
+                    float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) &&
+                    float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+                    return new Vector2(x, y);
+            }
+            if (targetType.IsEnum) return Enum.Parse(targetType, raw, ignoreCase: true);
         }
-        catch (FormatException)
+        catch (Exception ex) when (ex is FormatException or ArgumentException)
         {
             // a hand-edited scene file with a corrupt value shouldn't crash the load — just keep the
             // field's compiled-in default instead of applying garbage.

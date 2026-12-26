@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Microsoft.Xna.Framework.Input.Touch;
+using MyEngine.Core.UI;
 
 namespace MyEngine.Core.InputSystem;
 
@@ -23,18 +24,26 @@ public static class Input
     private static MouseState _mouse;
     private static MouseState _previousMouse;
     private static TouchCollection _touches;
+    /// <summary>Host-owned primary pointer suppression; cleared at the next Update. Positions and
+    /// keyboard/right/middle buttons remain available. Raw touch access intentionally stays raw.</summary>
+    public static bool PrimaryPointerConsumed { get; private set; }
+    public static void ConsumePrimaryPointer() => PrimaryPointerConsumed = true;
 
     /// <summary>Refreshes all input state for this frame. Must be called exactly once per frame, before
     /// any script's OnUpdate runs, so IsKeyPressed/IsPointerPressed-style "this frame only" queries work.</summary>
     public static void Update()
+        => UpdateSamples(Keyboard.GetState(), Mouse.GetState(), TouchPanel.GetState());
+
+    internal static void UpdateSamples(KeyboardState keyboard, MouseState mouse, TouchCollection touches)
     {
+        PrimaryPointerConsumed = false;
         _previousKeyboard = _keyboard;
-        _keyboard = Keyboard.GetState();
+        _keyboard = keyboard;
 
         _previousMouse = _mouse;
-        _mouse = Mouse.GetState();
+        _mouse = mouse;
 
-        _touches = TouchPanel.GetState();
+        _touches = touches;
     }
 
     // ---------------------------------------------------------------- keyboard
@@ -52,14 +61,26 @@ public static class Input
 
     public static Vector2 PointerPosition => HasActiveTouch ? _touches[0].Position : MousePosition;
 
-    public static bool IsPointerDown => HasActiveTouch || _mouse.LeftButton == ButtonState.Pressed;
+    public static bool IsPointerDown => !PrimaryPointerConsumed && GetUiPointer().PrimaryDown;
 
-    public static bool IsPointerPressed =>
-        HasActiveTouch ? _touches[0].State == TouchLocationState.Pressed : IsMouseButtonPressed(MouseButton.Left);
+    public static bool IsPointerPressed => !PrimaryPointerConsumed && GetUiPointer().PrimaryPressed;
 
-    public static bool IsPointerReleased =>
-        (HasActiveTouch && _touches[0].State == TouchLocationState.Released) ||
-        (!HasActiveTouch && IsMouseButtonReleased(MouseButton.Left));
+    public static bool IsPointerReleased => !PrimaryPointerConsumed && GetUiPointer().PrimaryReleased;
+
+    /// <summary>Unconsumed sample for host UI dispatch only. Gameplay uses the filtered Pointer/Mouse APIs.</summary>
+    public static UiPointer GetUiPointer()
+    {
+        var p = PointerPosition;
+        if (HasActiveTouch)
+        {
+            var state = _touches[0].State;
+            return new(new(p.X, p.Y), state is TouchLocationState.Pressed or TouchLocationState.Moved,
+                state == TouchLocationState.Pressed, state == TouchLocationState.Released);
+        }
+        bool down = _mouse.LeftButton == ButtonState.Pressed;
+        bool previousDown = _previousMouse.LeftButton == ButtonState.Pressed;
+        return new(new(p.X, p.Y), down, down && !previousDown, !down && previousDown);
+    }
 
     // ---------------------------------------------------------------- mouse
 
@@ -69,14 +90,16 @@ public static class Input
     /// <summary>Scroll wheel change this frame, in "notches" (120 raw units each — one typical wheel click).</summary>
     public static float ScrollDelta => (_mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue) / 120f;
 
-    public static bool IsMouseButtonDown(MouseButton button) => GetButtonState(_mouse, button) == ButtonState.Pressed;
-    public static bool IsMouseButtonUp(MouseButton button) => GetButtonState(_mouse, button) == ButtonState.Released;
+    public static bool IsMouseButtonDown(MouseButton button) => !Suppressed(button) && GetButtonState(_mouse, button) == ButtonState.Pressed;
+    public static bool IsMouseButtonUp(MouseButton button) => !IsMouseButtonDown(button);
 
     public static bool IsMouseButtonPressed(MouseButton button) =>
-        GetButtonState(_mouse, button) == ButtonState.Pressed && GetButtonState(_previousMouse, button) == ButtonState.Released;
+        !Suppressed(button) && GetButtonState(_mouse, button) == ButtonState.Pressed && GetButtonState(_previousMouse, button) == ButtonState.Released;
 
     public static bool IsMouseButtonReleased(MouseButton button) =>
-        GetButtonState(_mouse, button) == ButtonState.Released && GetButtonState(_previousMouse, button) == ButtonState.Pressed;
+        !Suppressed(button) && GetButtonState(_mouse, button) == ButtonState.Released && GetButtonState(_previousMouse, button) == ButtonState.Pressed;
+
+    private static bool Suppressed(MouseButton button) => button == MouseButton.Left && PrimaryPointerConsumed;
 
     private static ButtonState GetButtonState(in MouseState state, MouseButton button) => button switch
     {

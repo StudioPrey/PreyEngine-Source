@@ -20,12 +20,12 @@ public static class AudioIconRenderer
     /// CameraIconRenderer.Draw and ColliderGizmoRenderer.Draw, using the Viewport window's own draw list
     /// (ViewportResult.DrawList) so these icons stay part of that window's normal paint order instead of
     /// bleeding on top of popups/modals opened above the Viewport.</summary>
-    public static void Draw(EditorState state, XnaMatrix viewMatrix, ImVec2 imageMin, ImVec2 imageMax, ImDrawListPtr drawList)
+    public static void Draw(EditorState state, XnaMatrix viewMatrix, ImVec2 imageMin, ImVec2 imageMax, ImDrawListPtr drawList, bool allowSelection = true)
     {
         drawList.PushClipRect(imageMin, imageMax, true);
 
         var mouse = ImGui.GetMousePos();
-        bool clicked = ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+        bool clicked = allowSelection && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
         uint iconColor = ImGui.ColorConvertFloat4ToU32(new System.Numerics.Vector4(1f, 1f, 1f, 0.95f));
         uint badgeColor = ImGui.ColorConvertFloat4ToU32(new System.Numerics.Vector4(0.08f, 0.09f, 0.11f, 0.75f));
 

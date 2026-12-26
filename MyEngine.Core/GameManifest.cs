@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MyEngine.Core.SceneSystem;
 
 namespace MyEngine.Core;
 
@@ -14,11 +15,34 @@ public sealed class GameManifest
     public string GameName { get; set; } = "MyGame";
     public string Version { get; set; } = "1.0.0";
 
-    /// <summary>Path to the boot scene, relative to the shipped Assets/ folder (e.g. "Scenes/Main.scene").
-    /// v1 is single-scene: this is the only scene a build ever loads. The field is already a path rather
-    /// than an index or an embedded scene list specifically so a future multi-scene loader can reuse it
-    /// unchanged as "the first scene" while adding its own way to reference the rest.</summary>
+    /// <summary>Path to the boot scene — the one the game starts in — relative to the shipped Assets/ folder
+    /// (e.g. "Scenes/Main.scene"). Always the first entry of <see cref="Scenes"/> in a manifest written by the
+    /// Editor; for a single-scene game it is the only scene, which is also how manifests written before
+    /// multi-scene support (they have no <see cref="Scenes"/> at all) keep working unchanged.</summary>
     public string BootScenePath { get; set; } = "";
+
+    /// <summary>Every scene the game can switch to at run time (SceneManager.LoadScene), in build order, as
+    /// paths relative to the shipped Assets/ folder. Empty in a single-scene or older manifest — read it through
+    /// <see cref="GetSceneList"/>, which always includes the boot scene.</summary>
+    public List<string> Scenes { get; set; } = new();
+
+    /// <summary>The scene list a host should give to SceneManager: <see cref="Scenes"/> normalized and without
+    /// duplicates, with the boot scene guaranteed to be in it (first, if a hand-edited manifest left it out).
+    /// A manifest with no <see cref="Scenes"/> yields just the boot scene.</summary>
+    public IReadOnlyList<string> GetSceneList()
+    {
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var scene in Scenes ?? new List<string>())
+        {
+            var normalized = SceneManager.NormalizePath(scene);
+            if (normalized.Length > 0 && seen.Add(normalized)) list.Add(normalized);
+        }
+
+        var boot = SceneManager.NormalizePath(BootScenePath);
+        if (boot.Length > 0 && seen.Add(boot)) list.Insert(0, boot);
+        return list;
+    }
 
     public int WindowWidth { get; set; } = 1280;
     public int WindowHeight { get; set; } = 720;

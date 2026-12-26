@@ -22,8 +22,15 @@ public sealed class ProjectSettings
     /// bundled default icon" rather than pointing at a file that may not exist.</summary>
     public string IconPath { get; set; } = "";
 
-    /// <summary>Scene to boot into, relative to Assets/ (e.g. "Scenes/Main.scene"). Empty means "use
-    /// whichever scene is open when Build is run" — resolved at build time, not stored as a stale default.</summary>
+    /// <summary>The scenes the built game contains, in order, relative to Assets/ (e.g. "Scenes/Main.scene").
+    /// The FIRST one is the scene the game starts in; the rest can be reached with SceneManager.LoadScene /
+    /// LoadNextScene. Only these scenes are shipped, and only these can be loaded — in Play Mode as well, so what
+    /// works while testing works in the export. Empty = single-scene mode: see <see cref="BootScenePath"/>.</summary>
+    public List<string> BuildScenes { get; set; } = new();
+
+    /// <summary>Single-scene mode only (used when <see cref="BuildScenes"/> is empty): the scene to boot into,
+    /// relative to Assets/. Empty means "use whichever scene is open when Build is run" — resolved at build time,
+    /// not stored as a stale default. Ignored as soon as <see cref="BuildScenes"/> has entries.</summary>
     public string BootScenePath { get; set; } = "";
 
     public int WindowWidth { get; set; } = 1280;
@@ -50,6 +57,16 @@ public sealed class ProjectSettings
     /// <summary>Shown as the executable's "Copyright" in Windows file properties, e.g. "Copyright (c) 2026 My Studio".
     /// Empty = no copyright line.</summary>
     public string Copyright { get; set; } = "";
+
+    /// <summary>An independent copy, for handing to the build's background thread: the Build Settings window
+    /// can still be open (and editing the scene list) while a build reads its settings, and a list changed
+    /// mid-read would make the build fail in an unpredictable way.</summary>
+    public ProjectSettings Clone()
+    {
+        var copy = (ProjectSettings)MemberwiseClone();
+        copy.BuildScenes = new List<string>(BuildScenes ?? new List<string>());
+        return copy;
+    }
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

@@ -104,7 +104,7 @@ public sealed class SpriteRenderer : Component
         return _worldBounds;
     }
 
-    public override void Draw(GameTime gameTime)
+    public override void Draw(float deltaTime)
     {
         var position = Transform.Position;
         var rotation = Transform.Rotation;

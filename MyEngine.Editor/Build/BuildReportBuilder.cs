@@ -62,9 +62,15 @@ public static class BuildReportBuilder
     /// <para>Returns null when the check could not be completed (a scene/prefab/script file was unreadable):
     /// a partial answer would wrongly flag assets that ARE used, so no answer is better than a misleading one.</para>
     /// </summary>
-    public static IReadOnlyList<string>? FindPossiblyUnusedAssets(string assetsRoot)
+    public static IReadOnlyList<string>? FindPossiblyUnusedAssets(string assetsRoot, IReadOnlyCollection<string>? scenesInBuild = null)
     {
         if (!Directory.Exists(assetsRoot)) return Array.Empty<string>();
+
+        // With a scene list, a scene that is not part of the build neither counts as using an asset (it ships
+        // nowhere) nor is itself reported. Null = every scene counts, as before.
+        HashSet<string>? sceneFilter = scenesInBuild == null
+            ? null
+            : new HashSet<string>(scenesInBuild, StringComparer.OrdinalIgnoreCase);
 
         var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var candidates = new List<string>();
@@ -72,6 +78,10 @@ public static class BuildReportBuilder
         foreach (var path in Directory.EnumerateFiles(assetsRoot, "*", SearchOption.AllDirectories))
         {
             var extension = Path.GetExtension(path);
+            if (sceneFilter != null && string.Equals(extension, ".scene", StringComparison.OrdinalIgnoreCase) &&
+                !sceneFilter.Contains(MyEngine.Core.SceneSystem.SceneManager.NormalizePath(Path.GetRelativePath(assetsRoot, path))))
+                continue;
+
             if (!NeverFlaggedExtensions.Contains(extension))
             {
                 candidates.Add(path);

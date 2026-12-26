@@ -1,4 +1,3 @@
-using Microsoft.Xna.Framework;
 using MyEngine.Core.Animation;
 using MyEngine.Core.Audio;
 using MyEngine.Core.Physics;
@@ -41,11 +40,12 @@ public abstract class Component
     /// Mirrors OnAddedToScene; anything registered there should be unregistered here.</summary>
     public virtual void OnRemovedFromScene() { }
 
-    /// <summary>Called every frame before Draw, if Enabled and Owner.ActiveInHierarchy.</summary>
-    public virtual void Update(GameTime gameTime) { }
+    /// <summary>Called every frame before Draw, if Enabled and Owner.ActiveInHierarchy. <paramref name="deltaTime"/>
+    /// is the seconds since the last frame (the engine's loop no longer depends on a MonoGame GameTime).</summary>
+    public virtual void Update(float deltaTime) { }
 
     /// <summary>Called every frame after Update, if Enabled and Owner.ActiveInHierarchy.</summary>
-    public virtual void Draw(GameTime gameTime) { }
+    public virtual void Draw(float deltaTime) { }
 
     // ---------------------------------------------------------------- physics callbacks
     // Delivered to every component on a GameObject whose Collider2D took part in a collision/trigger this

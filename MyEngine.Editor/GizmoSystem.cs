@@ -1,5 +1,6 @@
 using ImGuiNET;
 using MyEngine.Core.ECS;
+using MyEngine.Core.UI;
 using MyEngine.Editor.UndoSystem;
 using XnaVector2 = Microsoft.Xna.Framework.Vector2;
 using XnaMatrix = Microsoft.Xna.Framework.Matrix;
@@ -63,7 +64,8 @@ public sealed class GizmoSystem
         }
 
         var go = state.Selected;
-        if (go == null || state.SelectedAsset != null) return;
+        if (go == null || state.SelectedAsset != null || state.IsPlaying
+            || go.GetComponent<UiRect>() != null || go.GetComponent<UiCanvas>() != null) return;
 
         ImVec2 WorldToScreen(XnaVector2 world) => imageMin + ToIm(XnaVector2.Transform(world, viewMatrix));
 

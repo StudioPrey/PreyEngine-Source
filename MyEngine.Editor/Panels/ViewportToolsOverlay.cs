@@ -34,6 +34,7 @@ public static class ViewportToolsOverlay
     /// (clicking a tool button must not also select/deselect a GameObject or grab a gizmo handle behind it).</summary>
     public static bool Draw(EditorState state, Vector2 imageMin, Vector2 imageMax)
     {
+        if (state.IsPlaying) return false;
         // Not enough room to show it without covering the whole scene (a tiny Viewport) — skip this frame.
         if (imageMax.X - imageMin.X < PlateWidth + Margin * 2f || imageMax.Y - imageMin.Y < PlateHeight + Margin * 2f)
             return false;
