@@ -175,6 +175,9 @@ public sealed class EditorState
 
     public void LogMessage(string message) => Log.Add($"[{DateTime.Now:HH:mm:ss}] {message}");
 
+    // Without this a script disabled by an exception just stops, with nothing in the Console to say why.
+    private void LogScriptError(ScriptError error) => LogMessage($"ERROR: {error}");
+
     // Scenes and prefabs live inside Assets/ (like every other asset), matching the Unity convention of
     // a single browsable project root — there's no separate top-level Scenes/Prefabs folder anymore.
     // These constants are the single source of truth for that location — anything that creates or looks
@@ -229,6 +232,7 @@ public sealed class EditorState
         PreviewingAudio = null;
 
         PlayScene = SceneSerializer.Clone(EditScene);
+        PlayScene.ScriptFaulted += LogScriptError;
         Assets.ResolveSceneAssets(PlayScene);
 
         if (Selected != null)
@@ -254,6 +258,7 @@ public sealed class EditorState
         if (PlayScene == null) throw new InvalidOperationException("Play Mode is not running.");
 
         var previous = PlayScene;
+        next.ScriptFaulted += LogScriptError;
         PlayScene = next;
         Selected = null;
         Undo.Clear();

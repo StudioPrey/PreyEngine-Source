@@ -20,11 +20,11 @@ public sealed class EditorVersionManagerViewModel : ViewModelBase
         set => SetProperty(ref _newLabel, value);
     }
 
-    private string _newFolderPath = "";
-    public string NewFolderPath
+    private string _newExecutablePath = "";
+    public string NewExecutablePath
     {
-        get => _newFolderPath;
-        set => SetProperty(ref _newFolderPath, value);
+        get => _newExecutablePath;
+        set => SetProperty(ref _newExecutablePath, value);
     }
 
     private EditorVersionRowViewModel? _selectedRow;
@@ -73,21 +73,20 @@ public sealed class EditorVersionManagerViewModel : ViewModelBase
     private void AddVersion()
     {
         var label = NewLabel.Trim();
-        var folder = NewFolderPath.Trim();
+        var executable = NewExecutablePath.Trim().Trim('"'); // "Copy as path" in Windows adds quotes
 
         if (label.Length == 0) { StatusMessage = "Give this version a name first."; return; }
-        if (!Directory.Exists(folder)) { StatusMessage = "That folder doesn't exist."; return; }
-
-        string exeName = OperatingSystem.IsWindows() ? "MyEngine.Editor.exe" : "MyEngine.Editor";
-        if (!File.Exists(Path.Combine(folder, exeName)))
+        if (!File.Exists(executable)) { StatusMessage = "That file doesn't exist."; return; }
+        if (!EditorExecutable.IsAccepted(executable))
         {
-            StatusMessage = $"No {exeName} found in that folder — pick the Editor's build output folder.";
+            var names = string.Join(", ", EditorExecutable.Names.Select(EditorExecutable.FileName));
+            StatusMessage = $"Pick the editor itself: {names}.";
             return;
         }
 
-        var added = _registry.Add(label, folder);
+        var added = _registry.Add(label, Path.GetFullPath(executable));
         NewLabel = "";
-        NewFolderPath = "";
+        NewExecutablePath = "";
         StatusMessage = $"Added '{label}'.";
         ReloadRows();
         SelectedRow = Versions.FirstOrDefault(v => v.Model == added);

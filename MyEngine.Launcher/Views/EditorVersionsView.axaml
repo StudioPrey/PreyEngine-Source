@@ -39,7 +39,7 @@
                                    Foreground="{DynamicResource PreyAccent}" />
                       </Border>
                     </StackPanel>
-                    <TextBlock Classes="caption" Text="{Binding FolderPath}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption" Text="{Binding ExecutablePath}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
 
                   <TextBlock Grid.Column="2" Classes="caption warn" Text="{Binding StatusText}"
@@ -55,7 +55,7 @@
                   Stroke="{DynamicResource PreyTextFaint}" HorizontalAlignment="Center" />
             <TextBlock Classes="h2" Text="No editor yet" HorizontalAlignment="Center" />
             <TextBlock Classes="muted" TextAlignment="Center"
-                       Text="Add the folder of a built editor using the form on the right." />
+                       Text="Add the editor's .exe using the form on the right." />
           </StackPanel>
         </Panel>
 
@@ -76,15 +76,15 @@
           <StackPanel Spacing="6">
             <TextBlock Text="Add an editor version" FontSize="16" FontWeight="Bold" />
             <TextBlock Classes="muted" FontSize="12.5"
-                       Text="Pick the folder that holds a built copy of the editor, for example its bin\Debug\net8.0 output." />
+                       Text="Pick the editor itself: PreyEditor.exe, PreyStudio.exe or MyEngine.exe." />
           </StackPanel>
 
           <TextBox Watermark="Version name, e.g. 1.7" Text="{Binding EditorVersions.NewLabel}" />
 
           <Grid ColumnDefinitions="*,Auto">
-            <TextBox Watermark="Editor build folder" Text="{Binding EditorVersions.NewFolderPath}" />
+            <TextBox Watermark="Editor executable" Text="{Binding EditorVersions.NewExecutablePath}" />
             <Button Grid.Column="1" Theme="{StaticResource GhostButton}" Margin="8,0,0,0" Width="46" Height="42"
-                    Padding="0" Click="OnBrowseClick" ToolTip.Tip="Browse for a folder">
+                    Padding="0" Click="OnBrowseClick" ToolTip.Tip="Choose the editor .exe">
               <Path Classes="icon" Data="{StaticResource IconFolderOpen}" Width="18" Height="18" />
             </Button>
           </Grid>
