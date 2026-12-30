@@ -19,6 +19,7 @@ public sealed class EditorVersionRegistry
             {
                 var json = File.ReadAllText(RegistryPath);
                 Versions = JsonSerializer.Deserialize<List<EditorVersionInfo>>(json) ?? new List<EditorVersionInfo>();
+                foreach (var version in Versions) Migrate(version);
             }
         }
         catch
@@ -38,9 +39,24 @@ public sealed class EditorVersionRegistry
 
     public EditorVersionInfo? Find(string? id) => id == null ? null : Versions.FirstOrDefault(v => v.Id == id);
 
-    public EditorVersionInfo Add(string label, string folderPath, bool makeDefault = false)
+    // Older launchers stored a folder, and older editors were named MyEngine.Editor. Keep both working.
+    private static void Migrate(EditorVersionInfo version)
     {
-        var version = new EditorVersionInfo { Label = label, FolderPath = folderPath };
+        if (version.ExecutablePath.Length == 0 && version.FolderPath is { Length: > 0 } folder)
+        {
+            version.ExecutablePath = EditorExecutable.FindIn(folder, includeLegacy: true)
+                ?? Path.Combine(folder, EditorExecutable.FileName(EditorExecutable.Names[0]));
+        }
+        version.FolderPath = null;
+
+        // A dev build that was rebuilt under the new name leaves the old path dangling.
+        if (!version.IsValid && EditorExecutable.IsLegacy(version.ExecutablePath))
+            version.ExecutablePath = EditorExecutable.FindIn(version.WorkingDirectory) ?? version.ExecutablePath;
+    }
+
+    public EditorVersionInfo Add(string label, string executablePath, bool makeDefault = false)
+    {
+        var version = new EditorVersionInfo { Label = label, ExecutablePath = executablePath };
         Versions.Add(version);
         if (makeDefault || Versions.Count == 1) SetDefault(version);
         else Save();
@@ -64,7 +80,7 @@ public sealed class EditorVersionRegistry
 
     /// <summary>
     /// If no versions are registered yet (fresh install, or an existing dev checkout of the solution),
-    /// look for the Editor's own build output near the Launcher's executable — covers the common
+    /// look for an Editor near the Launcher's executable — covers the common
     /// "everything built from the same solution, running from Visual Studio / dotnet run" setup so the
     /// launcher isn't useless before anyone has manually added a version.
     /// </summary>
@@ -72,24 +88,7 @@ public sealed class EditorVersionRegistry
     {
         if (Versions.Count > 0) return;
 
-        var baseDir = AppContext.BaseDirectory;
-        var candidates = new[]
-        {
-            baseDir,
-            Path.Combine(baseDir, "..", "..", "..", "..", "MyEngine.Editor", "bin", "Debug", "net8.0"),
-            Path.Combine(baseDir, "..", "..", "..", "..", "MyEngine.Editor", "bin", "Release", "net8.0"),
-        };
-
-        string exeName = OperatingSystem.IsWindows() ? "MyEngine.Editor.exe" : "MyEngine.Editor";
-
-        foreach (var candidate in candidates)
-        {
-            var full = Path.GetFullPath(candidate);
-            if (File.Exists(Path.Combine(full, exeName)))
-            {
-                Add("Default (Dev Build)", full, makeDefault: true);
-                return;
-            }
-        }
+        var executable = EditorExecutable.Discover(AppContext.BaseDirectory);
+        if (executable != null) Add("Default", executable, makeDefault: true);
     }
 }

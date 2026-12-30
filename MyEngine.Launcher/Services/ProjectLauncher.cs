@@ -34,13 +34,14 @@ public sealed class ProjectLauncher
             throw new InvalidOperationException(
                 $"Editor version '{version.Label}' is missing its executable at:\n{version.ExecutablePath}");
 
-        var process = Process.Start(new ProcessStartInfo
+        var startInfo = new ProcessStartInfo
         {
             FileName = version.ExecutablePath,
-            Arguments = $"\"{project.Path}\"",
-            WorkingDirectory = version.FolderPath,
+            WorkingDirectory = version.WorkingDirectory,
             UseShellExecute = false,
-        });
+        };
+        startInfo.ArgumentList.Add(project.Path); // quoted correctly even when the path ends in a backslash
+        var process = Process.Start(startInfo);
 
         return process ?? throw new InvalidOperationException("The operating system did not start the editor process.");
     }
