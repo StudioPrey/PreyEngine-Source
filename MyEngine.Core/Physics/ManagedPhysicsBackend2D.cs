@@ -116,9 +116,23 @@ public sealed class ManagedPhysicsBackend2D : IPhysicsBackend2D
         // the earlier foreach copied every one of them, per contact, per iteration.
         var contacts = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_contacts);
 
+        if (_impulses.Length < contacts.Length * 2)
+            _impulses = new PointImpulse[Math.Max(contacts.Length * 2, _impulses.Length * 2)];
+
+        for (int c = 0; c < contacts.Length; c++)
+        {
+            PreparePoint(contacts[c], contacts[c].Manifold.ContactPoint0, ref _impulses[c * 2]);
+            if (contacts[c].Manifold.ContactCount > 1)
+                PreparePoint(contacts[c], contacts[c].Manifold.ContactPoint1, ref _impulses[c * 2 + 1]);
+        }
+
         for (int iteration = 0; iteration < VelocityIterations; iteration++)
-            foreach (ref readonly var contact in contacts)
-                SolveContact(contact);
+            for (int c = 0; c < contacts.Length; c++)
+            {
+                ResolveContactPoint(contacts[c], contacts[c].Manifold.ContactPoint0, ref _impulses[c * 2]);
+                if (contacts[c].Manifold.ContactCount > 1)
+                    ResolveContactPoint(contacts[c], contacts[c].Manifold.ContactPoint1, ref _impulses[c * 2 + 1]);
+            }
 
         IntegratePositions(fixedDeltaTime);
 
@@ -485,38 +499,41 @@ public sealed class ManagedPhysicsBackend2D : IPhysicsBackend2D
         }
     }
 
-    private static void SolveContact(in PreparedContact contact)
+    /// <summary>Running impulse totals of one contact point, for one step.</summary>
+    private struct PointImpulse { public float Normal, Tangent, Bounce; }
+    private PointImpulse[] _impulses = new PointImpulse[64];
+
+    private static void PreparePoint(in PreparedContact contact, Vector2 point, ref PointImpulse state)
     {
-        ResolveContactPoint(contact, contact.Manifold.ContactPoint0);
-        if (contact.Manifold.ContactCount > 1)
-            ResolveContactPoint(contact, contact.Manifold.ContactPoint1);
+        float approach = Vector2.Dot(RelativeVelocityAt(contact.BodyA, contact.BodyB, point - contact.PosA, point - contact.PosB), contact.Manifold.Normal);
+        state = default;
+        // Restitution comes from the speed on arrival, so it is read before any impulse changes it.
+        state.Bounce = MathF.Max(-contact.Restitution * approach, 0f);
     }
 
-    private static void ResolveContactPoint(in PreparedContact contact, Vector2 point)
+    private static void ResolveContactPoint(in PreparedContact contact, Vector2 point, ref PointImpulse state)
     {
         Vector2 normal = contact.Manifold.Normal;
         Vector2 rA = point - contact.PosA;
         Vector2 rB = point - contact.PosB;
 
-        Vector2 relativeVelocity = RelativeVelocityAt(contact.BodyA, contact.BodyB, rA, rB);
-        float velocityAlongNormal = Vector2.Dot(relativeVelocity, normal);
-        if (velocityAlongNormal > 0f) return; // already separating, nothing to resolve
-
+        float velocityAlongNormal = Vector2.Dot(RelativeVelocityAt(contact.BodyA, contact.BodyB, rA, rB), normal);
         float rnA = Vec2.Cross(rA, normal);
         float rnB = Vec2.Cross(rB, normal);
         float normalMass = contact.InvMassA + contact.InvMassB
             + contact.InvInertiaA * rnA * rnA + contact.InvInertiaB * rnB * rnB;
         if (normalMass <= 0.0001f) return;
 
-        float jn = MathF.Max(-(1f + contact.Restitution) * velocityAlongNormal / normalMass, 0f);
-        Vector2 normalImpulse = jn * normal;
+        // Clamp the running total, not each correction, so a later iteration can take back an overshoot.
+        float total = MathF.Max(state.Normal + (state.Bounce - velocityAlongNormal) / normalMass, 0f);
+        Vector2 normalImpulse = (total - state.Normal) * normal;
+        state.Normal = total;
         ApplyImpulse(contact.BodyA, -normalImpulse, rA, contact.InvMassA, contact.InvInertiaA);
         ApplyImpulse(contact.BodyB, normalImpulse, rB, contact.InvMassB, contact.InvInertiaB);
 
         // Friction, using the relative velocity *after* the normal impulse was applied.
-        relativeVelocity = RelativeVelocityAt(contact.BodyA, contact.BodyB, rA, rB);
         Vector2 tangent = new(-normal.Y, normal.X);
-        float velocityAlongTangent = Vector2.Dot(relativeVelocity, tangent);
+        float velocityAlongTangent = Vector2.Dot(RelativeVelocityAt(contact.BodyA, contact.BodyB, rA, rB), tangent);
 
         float rtA = Vec2.Cross(rA, tangent);
         float rtB = Vec2.Cross(rB, tangent);
@@ -524,9 +541,10 @@ public sealed class ManagedPhysicsBackend2D : IPhysicsBackend2D
             + contact.InvInertiaA * rtA * rtA + contact.InvInertiaB * rtB * rtB;
         if (tangentMass <= 0.0001f) return;
 
-        float maxFriction = contact.Friction * jn;
-        float jt = Math.Clamp(-velocityAlongTangent / tangentMass, -maxFriction, maxFriction);
-        Vector2 frictionImpulse = jt * tangent;
+        float maxFriction = contact.Friction * state.Normal;
+        float friction = Math.Clamp(state.Tangent - velocityAlongTangent / tangentMass, -maxFriction, maxFriction);
+        Vector2 frictionImpulse = (friction - state.Tangent) * tangent;
+        state.Tangent = friction;
         ApplyImpulse(contact.BodyA, -frictionImpulse, rA, contact.InvMassA, contact.InvInertiaA);
         ApplyImpulse(contact.BodyB, frictionImpulse, rB, contact.InvMassB, contact.InvInertiaB);
     }

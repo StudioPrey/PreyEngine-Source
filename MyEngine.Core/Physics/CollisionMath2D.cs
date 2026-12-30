@@ -273,7 +273,7 @@ internal static class CollisionMath2D
             float combinedRadius = reference.ProjectedRadius(axis) + other.ProjectedRadius(axis);
             float axisOverlap = combinedRadius - MathF.Abs(centerDistance);
 
-            if (axisOverlap < 0f) return false;
+            if (axisOverlap < -ContactSlop) return false;
 
             if (axisOverlap < overlap)
             {
