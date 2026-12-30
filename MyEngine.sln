@@ -15,6 +15,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyEngine.Runtime", "MyEngin
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyEngine.UI.MonoGame", "MyEngine.UI.MonoGame\MyEngine.UI.MonoGame.csproj", "{D4E1A1B2-6C3D-4F5A-9B7C-8D2E3F4A5B6C}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{4064DE87-C941-478E-A506-FC1507310368}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EngineTests", "tests\EngineTests\EngineTests.csproj", "{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -93,8 +97,23 @@ Global
 		{D4E1A1B2-6C3D-4F5A-9B7C-8D2E3F4A5B6C}.Release|Any CPU.Build.0 = Release|Any CPU
 		{D4E1A1B2-6C3D-4F5A-9B7C-8D2E3F4A5B6C}.Release|x64.ActiveCfg = Release|Any CPU
 		{D4E1A1B2-6C3D-4F5A-9B7C-8D2E3F4A5B6C}.Release|x86.ActiveCfg = Release|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Debug|x64.Build.0 = Debug|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Debug|x86.Build.0 = Debug|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Release|x64.ActiveCfg = Release|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Release|x64.Build.0 = Release|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Release|x86.ActiveCfg = Release|Any CPU
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{F5F8BA66-93CF-4A68-824C-E4B9FB6FB03A} = {4064DE87-C941-478E-A506-FC1507310368}
 	EndGlobalSection
 EndGlobal
