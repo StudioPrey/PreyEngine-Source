@@ -1,0 +1,314 @@
+{
+  "Name": "Menu",
+  "Objects": [
+    {
+      "Id": "210e3855-9b79-490f-81cc-4051792812ea",
+      "ParentId": null,
+      "Name": "Main Camera",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "Camera2D",
+          "Enabled": true,
+          "Zoom": 1,
+          "IsActive": true,
+          "FollowTargetId": null,
+          "FollowSmoothing": 0.15,
+          "FollowOffsetX": 0,
+          "FollowOffsetY": 0,
+          "BackgroundR": 28,
+          "BackgroundG": 34,
+          "BackgroundB": 52,
+          "BackgroundA": 255
+        }
+      ]
+    },
+    {
+      "Id": "c6365f37-fcd4-4d78-a79f-1dc5f76b9932",
+      "ParentId": null,
+      "Name": "Canvas",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiCanvas",
+          "SortOrder": 0,
+          "ReferenceWidth": 1280,
+          "ReferenceHeight": 720,
+          "ScaleMode": 1,
+          "MatchWidthOrHeight": 0.5,
+          "UseSafeArea": false,
+          "Enabled": true
+        },
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 1,
+          "AnchorMaxY": 1,
+          "PivotX": 0.5,
+          "PivotY": 0.5,
+          "OffsetMinX": 0,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 0,
+          "OffsetMaxY": 0,
+          "ClipChildren": false,
+          "RaycastTarget": false,
+          "BlocksPointer": false,
+          "Enabled": true
+        },
+        {
+          "type": "Script",
+          "TypeName": "MenuController",
+          "Fields": {
+            "FirstLevel": "Level1"
+          }
+        }
+      ]
+    },
+    {
+      "Id": "48bfa26b-aec4-4203-9c22-bc25d32ca64d",
+      "ParentId": "c6365f37-fcd4-4d78-a79f-1dc5f76b9932",
+      "SiblingIndex": 0,
+      "Name": "Play Button",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 0.5,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 0.5,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": -110,
+          "OffsetMinY": -40,
+          "OffsetMaxX": 110,
+          "OffsetMaxY": 40,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 80,
+            "G": 200,
+            "B": 120,
+            "A": 255
+          },
+          "Enabled": true
+        },
+        {
+          "type": "UiButton",
+          "Interactable": true,
+          "HoverTint": {
+            "R": 230,
+            "G": 230,
+            "B": 230,
+            "A": 255
+          },
+          "PressedTint": {
+            "R": 180,
+            "G": 180,
+            "B": 180,
+            "A": 255
+          },
+          "DisabledTint": {
+            "R": 128,
+            "G": 128,
+            "B": 128,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "41fb43ab-8b9c-4209-88f5-af1a0410f40b",
+      "ParentId": "48bfa26b-aec4-4203-9c22-bc25d32ca64d",
+      "SiblingIndex": 0,
+      "Name": "Icon",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 0.5,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 0.5,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": -16,
+          "OffsetMinY": -22,
+          "OffsetMaxX": -8,
+          "OffsetMaxY": 22,
+          "ClipChildren": false,
+          "RaycastTarget": false,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 255,
+            "G": 255,
+            "B": 255,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "59118ab3-b855-4f95-9066-adcc13f9cad7",
+      "ParentId": "48bfa26b-aec4-4203-9c22-bc25d32ca64d",
+      "SiblingIndex": 1,
+      "Name": "Icon",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 0.5,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 0.5,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": -7,
+          "OffsetMinY": -16,
+          "OffsetMaxX": 1,
+          "OffsetMaxY": 16,
+          "ClipChildren": false,
+          "RaycastTarget": false,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 255,
+            "G": 255,
+            "B": 255,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "64419a45-f001-459e-adc1-eb50998ffb1b",
+      "ParentId": "48bfa26b-aec4-4203-9c22-bc25d32ca64d",
+      "SiblingIndex": 2,
+      "Name": "Icon",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 0.5,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 0.5,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 2,
+          "OffsetMinY": -10,
+          "OffsetMaxX": 10,
+          "OffsetMaxY": 10,
+          "ClipChildren": false,
+          "RaycastTarget": false,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 255,
+            "G": 255,
+            "B": 255,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "fd75e22f-d150-476a-8ec2-81b275bb1555",
+      "ParentId": "48bfa26b-aec4-4203-9c22-bc25d32ca64d",
+      "SiblingIndex": 3,
+      "Name": "Icon",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 0.5,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 0.5,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 11,
+          "OffsetMinY": -4,
+          "OffsetMaxX": 19,
+          "OffsetMaxY": 4,
+          "ClipChildren": false,
+          "RaycastTarget": false,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 255,
+            "G": 255,
+            "B": 255,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    }
+  ]
+}

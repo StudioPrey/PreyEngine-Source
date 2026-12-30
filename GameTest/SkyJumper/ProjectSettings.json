@@ -1,0 +1,22 @@
+{
+  "LastOpenedScenePath": "Assets\\Scenes\\Level1.scene",
+  "GameName": "Sky Jumper",
+  "GameVersion": "1.0.0",
+  "IconPath": "",
+  "BuildScenes": [
+    "Scenes/Menu.scene",
+    "Scenes/Level1.scene",
+    "Scenes/Level2.scene",
+    "Scenes/Win.scene"
+  ],
+  "BootScenePath": "",
+  "WindowWidth": 1280,
+  "WindowHeight": 720,
+  "Fullscreen": false,
+  "Resizable": true,
+  "VSync": true,
+  "TargetFps": 60,
+  "ShowEngineSplash": true,
+  "CompanyName": "EasyPrey Studio",
+  "Copyright": ""
+}

@@ -1,0 +1,748 @@
+{
+  "Name": "Win",
+  "Objects": [
+    {
+      "Id": "9f70c4ec-6eea-40e2-a3c4-0f964dc53dd1",
+      "ParentId": null,
+      "Name": "Main Camera",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "Camera2D",
+          "Enabled": true,
+          "Zoom": 1,
+          "IsActive": true,
+          "FollowTargetId": null,
+          "FollowSmoothing": 0.15,
+          "FollowOffsetX": 0,
+          "FollowOffsetY": 0,
+          "BackgroundR": 40,
+          "BackgroundG": 90,
+          "BackgroundB": 70,
+          "BackgroundA": 255
+        }
+      ]
+    },
+    {
+      "Id": "ec2d4a03-c0ac-427b-8504-ee2a5ee676a9",
+      "ParentId": null,
+      "Name": "Canvas",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiCanvas",
+          "SortOrder": 0,
+          "ReferenceWidth": 1280,
+          "ReferenceHeight": 720,
+          "ScaleMode": 1,
+          "MatchWidthOrHeight": 0.5,
+          "UseSafeArea": false,
+          "Enabled": true
+        },
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 1,
+          "AnchorMaxY": 1,
+          "PivotX": 0.5,
+          "PivotY": 0.5,
+          "OffsetMinX": 0,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 0,
+          "OffsetMaxY": 0,
+          "ClipChildren": false,
+          "RaycastTarget": false,
+          "BlocksPointer": false,
+          "Enabled": true
+        },
+        {
+          "type": "Script",
+          "TypeName": "WinController",
+          "Fields": {
+            "MenuScene": "Menu"
+          }
+        }
+      ]
+    },
+    {
+      "Id": "89e9a3e6-434b-4ad6-8f8d-dd4e70d4334a",
+      "ParentId": "ec2d4a03-c0ac-427b-8504-ee2a5ee676a9",
+      "SiblingIndex": 0,
+      "Name": "Trophy",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 0.5,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 0.5,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": -60,
+          "OffsetMinY": -170,
+          "OffsetMaxX": 60,
+          "OffsetMaxY": -70,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 255,
+            "G": 205,
+            "B": 40,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "1da308d5-7749-41ba-998a-5573632b74bd",
+      "ParentId": "89e9a3e6-434b-4ad6-8f8d-dd4e70d4334a",
+      "SiblingIndex": 0,
+      "Name": "Trophy Stem",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 1,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 1,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": -14,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 14,
+          "OffsetMaxY": 36,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 220,
+            "G": 170,
+            "B": 30,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "316ebb5c-e7de-48bb-b9bb-e8fda79bfa72",
+      "ParentId": "89e9a3e6-434b-4ad6-8f8d-dd4e70d4334a",
+      "SiblingIndex": 1,
+      "Name": "Trophy Base",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 1,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 1,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": -50,
+          "OffsetMinY": 36,
+          "OffsetMaxX": 50,
+          "OffsetMaxY": 54,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 220,
+            "G": 170,
+            "B": 30,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "ParentId": "ec2d4a03-c0ac-427b-8504-ee2a5ee676a9",
+      "SiblingIndex": 1,
+      "Name": "Coin Bar",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0.5,
+          "AnchorMinY": 0.5,
+          "AnchorMaxX": 0.5,
+          "AnchorMaxY": 0.5,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": -234,
+          "OffsetMinY": 60,
+          "OffsetMaxX": 246,
+          "OffsetMaxY": 92,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "Script",
+          "TypeName": "CoinHud",
+          "Fields": {}
+        }
+      ]
+    },
+    {
+      "Id": "4ce8fc5c-71bb-46d9-b6ac-6fb316c561e4",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 0,
+      "Name": "Coin Slot 1",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 0,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 32,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "a0c0b7a4-aa93-4632-a3cd-b27bc500e4e6",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 1,
+      "Name": "Coin Slot 2",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 40,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 72,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "0bdcc2f3-ab9e-4709-9f30-120832143ee3",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 2,
+      "Name": "Coin Slot 3",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 80,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 112,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "c18b426f-08db-4cec-a6aa-1631d9d77ddf",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 3,
+      "Name": "Coin Slot 4",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 120,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 152,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "58a2c7ae-6217-49e0-bfff-4d9ef4973116",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 4,
+      "Name": "Coin Slot 5",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 160,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 192,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "38e5edd3-0b97-4a26-9aea-291f98c85e7b",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 5,
+      "Name": "Coin Slot 6",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 200,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 232,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "f3c76eb2-6078-4ce9-859d-8db1f7d72949",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 6,
+      "Name": "Coin Slot 7",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 240,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 272,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "64e55dfe-c62e-4090-b94f-d691dff245c7",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 7,
+      "Name": "Coin Slot 8",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 280,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 312,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "f770c20a-ec04-428b-8741-ef7b33630712",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 8,
+      "Name": "Coin Slot 9",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 320,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 352,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "b8570c4b-5ead-4445-99a7-f68b2e663a60",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 9,
+      "Name": "Coin Slot 10",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 360,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 392,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "4727f0a3-6f1c-4b1c-9e5f-59b9bc979995",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 10,
+      "Name": "Coin Slot 11",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 400,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 432,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    },
+    {
+      "Id": "5f7780ac-1ae3-4be7-b8b8-0ad6589aed9a",
+      "ParentId": "e5652aa6-c7a7-4a89-8c14-c0f6e4cc835d",
+      "SiblingIndex": 11,
+      "Name": "Coin Slot 12",
+      "Enabled": true,
+      "SourcePrefabPath": null,
+      "X": 0,
+      "Y": 0,
+      "Rotation": 0,
+      "ScaleX": 1,
+      "ScaleY": 1,
+      "Components": [
+        {
+          "type": "UiRect",
+          "AnchorMinX": 0,
+          "AnchorMinY": 0,
+          "AnchorMaxX": 0,
+          "AnchorMaxY": 0,
+          "PivotX": 0,
+          "PivotY": 0,
+          "OffsetMinX": 440,
+          "OffsetMinY": 0,
+          "OffsetMaxX": 472,
+          "OffsetMaxY": 32,
+          "ClipChildren": false,
+          "RaycastTarget": true,
+          "BlocksPointer": true,
+          "Enabled": true
+        },
+        {
+          "type": "UiImage",
+          "Color": {
+            "R": 60,
+            "G": 60,
+            "B": 75,
+            "A": 255
+          },
+          "Enabled": true
+        }
+      ]
+    }
+  ]
+}
