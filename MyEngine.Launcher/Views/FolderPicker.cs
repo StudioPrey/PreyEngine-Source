@@ -21,4 +21,21 @@ internal static class FolderPicker
         var folder = folders.Count > 0 ? folders[0] : null;
         return folder?.TryGetLocalPath();
     }
+
+    /// <summary>Opens the system file picker limited to <paramref name="fileNames"/>.</summary>
+    public static async Task<string?> PickExecutableAsync(Visual owner, string title, IReadOnlyList<string> fileNames)
+    {
+        var topLevel = TopLevel.GetTopLevel(owner);
+        if (topLevel == null) return null;
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = new[] { new FilePickerFileType("PreyEngine editor") { Patterns = fileNames } },
+        });
+
+        var file = files.Count > 0 ? files[0] : null;
+        return file?.TryGetLocalPath();
+    }
 }

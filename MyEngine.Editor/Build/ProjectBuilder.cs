@@ -74,13 +74,13 @@ public static class ProjectBuilder
         warnings.AddRange(scenePlan.Warnings);
         AddUnsavedSceneWarnings(projectPath, assetsRoot, scenePlan.Scenes, unsavedScenePaths, warnings);
 
-        string? runtimeCsproj = FindRuntimeProjectPath();
-        if (runtimeCsproj == null)
+        string? engineSources = EngineSources.Find(AppContext.BaseDirectory);
+        if (engineSources == null)
         {
-            return Fail("Could not find the MyEngine.Runtime project (expected at src/MyEngine.Runtime/ " +
-                        "alongside the solution). Building a standalone game needs the full engine source " +
-                        "tree, not just a compiled Editor.");
+            return Fail($"Could not find the engine sources. Put {string.Join(", ", EngineSources.RequiredProjects)} " +
+                        $"next to the Editor, or inside a '{EngineSources.CoreFolderName}' folder beside it.");
         }
+        string runtimeCsproj = EngineSources.RuntimeProject(engineSources);
 
         BuildOutput buildOutput;
         try
@@ -147,7 +147,7 @@ public static class ProjectBuilder
         // The engine's license notices always ship, whatever the splash setting is — see ProjectSettings.ShowEngineSplash.
         if (!CopyNotices(runtimeCsproj, outputDir))
             warnings.Add($"The '{NoticesFolderName}' folder (engine license notices) was not found next to MyEngine.Runtime, " +
-                         "so this build was made WITHOUT it. Restore src/MyEngine.Runtime/Notices from the engine source.");
+                         "so this build was made WITHOUT it. Restore MyEngine.Runtime/Notices from the engine source.");
 
         var unusedAssets = BuildReportBuilder.FindPossiblyUnusedAssets(assetsRoot, scenesToShip);
         if (unusedAssets == null)
@@ -278,21 +278,6 @@ public static class ProjectBuilder
         {
             warnings.Add($"The build report could not be saved as a text file: {ex.Message}");
         }
-    }
-
-    /// <summary>Walks up from wherever the Editor is actually running from (which varies with build
-    /// configuration/output layout) until it finds the engine's own source tree, so this works regardless
-    /// of whether the Editor was launched from bin/Debug/net8.0 or a differently-shaped publish output.</summary>
-    private static string? FindRuntimeProjectPath()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            var candidate = Path.Combine(dir.FullName, "src", "MyEngine.Runtime", "MyEngine.Runtime.csproj");
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        return null;
     }
 
     private static string ResolveIconAbsolutePath(string projectPath, ProjectSettings settings, string runtimeCsprojPath)
